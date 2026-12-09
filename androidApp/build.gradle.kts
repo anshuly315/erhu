@@ -20,7 +20,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.maxrave.simpmusic"
+        applicationId = "io.github.anshuly315.swar"
         minSdk = 26
         targetSdk = 36
         versionCode =
