@@ -62,6 +62,12 @@ class SoundCloudPlayerViewModel(
         loadComments(videoId)
     }
 
+    /** Loads only [videoId]'s waveform, for styles that draw a waveform seek bar but no comments. */
+    fun loadWaveformOnly(videoId: String) {
+        if (videoId.isBlank()) return
+        loadWaveform(videoId)
+    }
+
     /**
      * The track is asked for the moment it shows up, which is often before the player has resolved its
      * stream: the format stored for it can still be a previous session's, already refused (403), and the

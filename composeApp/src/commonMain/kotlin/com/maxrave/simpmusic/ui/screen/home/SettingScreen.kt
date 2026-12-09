@@ -380,6 +380,7 @@ import simpmusic.composeapp.generated.resources.now_playing_style_soundcloud
 import simpmusic.composeapp.generated.resources.now_playing_style_erhu_cards
 import simpmusic.composeapp.generated.resources.now_playing_style_erhu_glass
 import simpmusic.composeapp.generated.resources.now_playing_style_zenith
+import simpmusic.composeapp.generated.resources.now_playing_style_poweramp
 import simpmusic.composeapp.generated.resources.now_playing_style_m3_expressive
 import simpmusic.composeapp.generated.resources.now_playing_style_spotify
 import simpmusic.composeapp.generated.resources.ok
@@ -824,6 +825,7 @@ fun SettingScreen(
                             DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS to stringResource(Res.string.now_playing_style_erhu_cards),
                             DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS to stringResource(Res.string.now_playing_style_erhu_glass) + requiresAndroid12,
                             DataStoreManager.NOW_PLAYING_STYLE_ZENITH to stringResource(Res.string.now_playing_style_zenith),
+                            DataStoreManager.NOW_PLAYING_STYLE_POWERAMP to stringResource(Res.string.now_playing_style_poweramp),
                         )
                     SettingItem(
                         title = stringResource(Res.string.now_playing_style),

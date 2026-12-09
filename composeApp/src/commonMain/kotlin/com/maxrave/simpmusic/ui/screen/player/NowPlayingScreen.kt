@@ -103,6 +103,7 @@ import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAppleMusi
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSoundCloud
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentErhu
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentZenith
+import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentPoweramp
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentM3Expressive
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSpotify
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
@@ -1018,6 +1019,9 @@ fun NowPlayingScreenContent(
 
         DataStoreManager.NOW_PLAYING_STYLE_ZENITH ->
             NowPlayingContentZenith(state = state, actions = actions)
+
+        DataStoreManager.NOW_PLAYING_STYLE_POWERAMP ->
+            NowPlayingContentPoweramp(state = state, actions = actions)
 
         else ->
             NowPlayingContentSpotify(

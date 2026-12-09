@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,11 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
+import com.maxrave.domain.manager.DataStoreManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.extension.LeftToRight
 import com.maxrave.simpmusic.extension.elapsedLabel
@@ -114,9 +120,14 @@ fun NowPlayingContentErhu(
     val seed = state.startColor.value
     val colors = rememberErhuColors(state.screenData.bitmap, seed)
     val c = state.controllerState
-    var stacked by remember { mutableStateOf(false) }
-    val stack = remember { androidx.compose.animation.core.Animatable(0f) }
-    androidx.compose.runtime.LaunchedEffect(stacked) { stack.animateTo(if (stacked) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 300f)) }
+    // erhu's two card layouts: the next song's card stacked behind the current one (the default
+    // here, as asked for), or the three-card carousel. The choice is remembered across launches.
+    val dataStore = koinInject<DataStoreManager>()
+    val storedLayout by dataStore.getString(ERHU_STACKED_KEY).collectAsStateWithLifecycle(initialValue = null)
+    val stacked = storedLayout != ERHU_LAYOUT_CAROUSEL
+    val layoutScope = rememberCoroutineScope()
+    val stack = remember { androidx.compose.animation.core.Animatable(if (stacked) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(stacked) { stack.animateTo(if (stacked) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 240f)) }
     // Glass: the blurred artwork and its scrim are the source the cards and panels refract.
     val backdrop = rememberBackdrop(Color.Black)
     Box(Modifier.fillMaxSize()) {
@@ -194,7 +205,9 @@ fun NowPlayingContentErhu(
                                 Slot { SmallIcon(active = false, onClick = actions.onShowAddToPlaylist) { Icon(SimpIcons.Add, "Add to playlist", tint = colors.content) } }
                                 Slot {}
                                 Slot {
-                                    SmallIcon(active = false, onClick = { stacked = !stacked }) {
+                                    SmallIcon(active = false, onClick = {
+                                        layoutScope.launch { dataStore.putString(ERHU_STACKED_KEY, if (stacked) ERHU_LAYOUT_CAROUSEL else ERHU_LAYOUT_STACKED) }
+                                    }) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(SimpIcons.Layers, if (!stacked) "Stack albums" else null, tint = colors.content, modifier = Modifier.graphicsLayer { alpha = 1f - stack.value })
                                             Icon(SimpIcons.ViewCarousel, if (stacked) "Spread albums" else null, tint = colors.content, modifier = Modifier.graphicsLayer { alpha = stack.value })
@@ -292,6 +305,9 @@ private fun Carousel(
                     if (isCurrent) state.screenData.thumbnailURL else track?.thumbnails?.maxByOrNull { it.width * it.height }?.url,
                 )
             }
+            // Every card wears its own song's colours, as in erhu: stacked, the card behind is the next song's.
+            var pageBitmap by remember(track?.videoId) { mutableStateOf<ImageBitmap?>(null) }
+            val cardColors = rememberErhuColors(pageBitmap ?: if (isCurrent) state.screenData.bitmap else null, state.startColor.value)
             val title = if (isCurrent) state.screenData.nowPlayingTitle else track?.title.orEmpty()
             val artist = if (isCurrent) state.screenData.artistName else track?.artists?.joinToString { it.name }.orEmpty()
             val album = track?.album?.name.orEmpty()
@@ -303,7 +319,7 @@ private fun Carousel(
                     .graphicsLayer { depthCard(signed, stack, hideLeft = page + 1 < state.artworkQueue.size) }
                     .then(if (glass) Modifier.liquidGlass(backdrop, shape, interactive = false) else Modifier)
                     .clip(shape)
-                    .erhuCardSurface(colors, shape, artSide + pad * 2, glass)
+                    .erhuCardSurface(cardColors, shape, artSide + pad * 2, glass)
                     .clickable(enabled = !isCurrent && selectable) { actions.onSeekToQueueIndex(page) },
             ) {
                 Column(Modifier.fillMaxSize().padding(pad)) {
@@ -319,7 +335,11 @@ private fun Carousel(
                         contentScale = ContentScale.Crop,
                         placeholder = rememberHolderPainter(),
                         error = rememberHolderPainter(),
-                        onSuccess = { if (isCurrent) actions.onArtworkBitmap(it.result.image.toImageBitmap()) },
+                        onSuccess = {
+                            val image = it.result.image.toImageBitmap()
+                            pageBitmap = image
+                            if (isCurrent) actions.onArtworkBitmap(image)
+                        },
                         onError = {
                             val fallback = url?.replace("maxresdefault", "hqdefault")
                             if (fallback != null && fallback != url) url = fallback
@@ -331,17 +351,17 @@ private fun Carousel(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                            Text(title, color = colors.content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(title, color = cardColors.content, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 artist,
-                                color = colors.content.copy(alpha = 0.8f),
+                                color = cardColors.content.copy(alpha = 0.8f),
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = if (isCurrent) Modifier.clickable { actions.onNavigateToArtist() } else Modifier,
                             )
                             if (showAlbum && album.isNotBlank()) {
-                                Text(album, color = colors.content.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(album, color = cardColors.content.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         if (isCurrent) {
@@ -349,7 +369,7 @@ private fun Carousel(
                                 Icon(
                                     if (state.controllerState.isLiked) SimpIcons.Favorite else SimpIcons.FavoriteBorder,
                                     contentDescription = if (state.controllerState.isLiked) "Remove from liked" else "Like",
-                                    tint = if (state.controllerState.isLiked) colors.accent else colors.content,
+                                    tint = if (state.controllerState.isLiked) cardColors.accent else cardColors.content,
                                 )
                             }
                         }
@@ -403,7 +423,19 @@ private const val SIDE_TURN_DEGREES = 32f
 private const val STACKED_BEHIND_SCALE = 1.06f
 private const val STACKED_HIDE_RATE = 1.5f
 private const val VANISH_DISTANCE = 1.6f
-private const val CAMERA_DISTANCE = 14f
+private const val CAMERA_DISTANCE = 11f
+
+/**
+ * In flight between two places the cards turn further than at rest and sink back a little, so a
+ * track change reads as two cards rotating past each other. Zero at rest and while stacked.
+ */
+private const val TRANSIT_TURN_DEGREES = 28f
+private const val TRANSIT_SINK = 0.05f
+
+/** DataStore key and values for the card layout. */
+private const val ERHU_STACKED_KEY = "erhu_cards_layout"
+private const val ERHU_LAYOUT_STACKED = "stacked"
+private const val ERHU_LAYOUT_CAROUSEL = "carousel"
 
 /**
  * erhu's depth carousel, as a transform on the shell's pager pages: a card [distance] places from
@@ -421,13 +453,17 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.depthCard(
     val depth = near * near * (3f - 2f * near)
     val sign = kotlin.math.sign(distance)
     val stackedOut = 2f * minOf(near, 1f - near)
-    val scale = lerp(1f - (1f - SIDE_SCALE) * depth, 1f + (STACKED_BEHIND_SCALE - 1f) * depth, stack)
+    val transit = 4f * near * (1f - near) * (1f - stack)
+    val scale = lerp(1f - (1f - SIDE_SCALE) * depth, 1f + (STACKED_BEHIND_SCALE - 1f) * depth, stack) * (1f - TRANSIT_SINK * transit)
     scaleX = scale
     scaleY = scale
     val wanted = lerp(distance * size.width * SIDE_SPACING, sign * size.width * SIDE_SPACING * stackedOut, stack)
     translationX = wanted - distance * size.width
-    rotationY = -sign * SIDE_TURN_DEGREES * depth * (1f - stack)
+    rotationY = -sign * (SIDE_TURN_DEGREES * depth * (1f - stack) + TRANSIT_TURN_DEGREES * transit)
     cameraDistance = CAMERA_DISTANCE * density
+    // A turned card is drawn flat into its own layer first, so its rounded clips stay on the GPU.
+    compositingStrategy =
+        if (rotationY != 0f) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto
     val vanish = (1f - (away - 1f).coerceAtLeast(0f) / (VANISH_DISTANCE - 1f)).coerceIn(0f, 1f)
     val gathered = if (hideLeft) (stack * (-distance).coerceIn(0f, 1f) * STACKED_HIDE_RATE).coerceAtMost(1f) else 0f
     alpha = vanish * (1f - gathered)

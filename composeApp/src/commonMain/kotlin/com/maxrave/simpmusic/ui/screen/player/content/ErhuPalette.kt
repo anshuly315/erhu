@@ -7,15 +7,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import com.maxrave.simpmusic.expect.ui.toReadableBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -165,7 +164,14 @@ internal fun rememberErhuColors(
     bitmap: ImageBitmap?,
     seed: Color,
 ): ErhuColors {
-    val palette = remember(bitmap, seed) { bitmap?.samplePixels()?.let { ErhuPalette.fromPixels(it) } ?: ErhuPalette.fromSeed(seed) }
+    // Sampled off the main thread: on Android the artwork is a HARDWARE bitmap, which has to be
+    // copied into a readable one first (drawing it into a software canvas throws, which used to
+    // leave every card on the seed colour).
+    val seedPalette = remember(seed) { ErhuPalette.fromSeed(seed) }
+    val sampled by produceState<ErhuPalette?>(null, bitmap) {
+        value = bitmap?.let { b -> withContext(Dispatchers.Default) { b.samplePixels()?.let { ErhuPalette.fromPixels(it) } } }
+    }
+    val palette = sampled ?: seedPalette
     val spec = tween<Color>(600)
     val g0 by animateColorAsState(Color(palette.gradient[0]), spec, label = "g0")
     val g1 by animateColorAsState(Color(palette.gradient[1]), spec, label = "g1")
@@ -181,11 +187,7 @@ internal fun rememberErhuColors(
 
 private fun ImageBitmap.samplePixels(size: Int = 32): IntArray? =
     try {
-        val small = ImageBitmap(size, size)
-        Canvas(small).drawImageRect(
-            this, IntOffset.Zero, IntSize(width, height), IntOffset.Zero, IntSize(size, size),
-            Paint().apply { filterQuality = FilterQuality.Low },
-        )
+        val small = toReadableBitmap(size, size)
         IntArray(size * size).also { small.readPixels(it) }
     } catch (_: Exception) {
         null

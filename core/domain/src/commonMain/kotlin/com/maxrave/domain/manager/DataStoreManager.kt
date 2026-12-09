@@ -692,6 +692,7 @@ interface DataStoreManager {
         const val NOW_PLAYING_STYLE_ERHU_CARDS = "ERHU_CARDS"
         const val NOW_PLAYING_STYLE_ERHU_GLASS = "ERHU_GLASS"
         const val NOW_PLAYING_STYLE_ZENITH = "ZENITH"
+        const val NOW_PLAYING_STYLE_POWERAMP = "POWERAMP"
 
         const val LYRICS_STYLE_CLASSIC = "CLASSIC"
         const val LYRICS_STYLE_APPLE_MUSIC = "APPLE_MUSIC"

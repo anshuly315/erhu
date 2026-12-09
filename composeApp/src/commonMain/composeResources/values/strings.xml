@@ -456,6 +456,7 @@
     <string name="now_playing_style_erhu_cards" translatable="false">Cards</string>
     <string name="now_playing_style_erhu_glass" translatable="false">Carousel glass</string>
     <string name="now_playing_style_zenith" translatable="false">Zenith</string>
+    <string name="now_playing_style_poweramp" translatable="false">Poweramp</string>
     <string name="ai_translated">AI translated</string>
     <string name="lyrics_style">Lyrics style</string>
     <string name="lyrics_style_classic">Classic</string>
