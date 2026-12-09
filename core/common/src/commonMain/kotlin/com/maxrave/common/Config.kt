@@ -13,6 +13,9 @@ object Config {
      * Anything else is our APK renamed and re-signed by someone. The last one is the vivo build
      * (vivoAndroidApp): vivo's Origin Island only follows packages on vivo's own list.
      */
+    /** Where Swar's update check sends the user: this fork's own GitHub releases. */
+    const val SWAR_RELEASES_URL = "https://github.com/anshuly315/erhu/releases/latest"
+
     val OFFICIAL_PACKAGE_NAMES =
         setOf(
             "com.maxrave.simpmusic",

@@ -1262,7 +1262,8 @@ class SharedViewModel(
         // startup, can never miss a check that is already under way but not yet marked.
         _isCheckingUpdate.value = true
         viewModelScope.launch {
-            val updateChannel = dataStoreManager.updateChannel.first()
+            // Swar publishes on GitHub only, whatever channel an older install stored.
+            val updateChannel = DataStoreManager.GITHUB
             dataStoreManager.putString(
                 "CheckForUpdateAt",
                 System.currentTimeMillis().toString(),
