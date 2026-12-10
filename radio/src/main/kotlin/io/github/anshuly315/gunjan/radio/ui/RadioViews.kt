@@ -165,7 +165,7 @@ private fun <T> PinchCell(
     onClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by remember(t) { mutableStateOf(false) }
     val click = Modifier.combinedClickable(onClick = { onClick(i) }, onLongClick = { open = true })
     Box(modifier) {
         if (row) {
@@ -204,9 +204,12 @@ internal fun <T> PinchCollection(
     art: @Composable (T, Modifier, Dp) -> Unit,
     trailing: @Composable (T) -> Unit = {},
     menu: @Composable (T, Boolean, () -> Unit) -> Unit = { _, _, _ -> },
+    key: ((T) -> Any)? = null,
     onClick: (Int) -> Unit,
 ) {
     val l = level.intValue.coerceIn(0, LEVEL_MAX)
+    // Keyed by item, so a long press (and its open sheet) stays with its item if the list changes.
+    val itemKey: ((Int, T) -> Any)? = key?.let { k -> { _, t -> k(t) } }
     Box(Modifier.fillMaxSize().pinchLevel(level, onLevel)) {
         @Composable
         fun cell(i: Int, t: T, artSize: Dp?, corner: Dp, sub: Boolean, row: Boolean) =
@@ -214,19 +217,19 @@ internal fun <T> PinchCollection(
         when (l) {
             0 ->
                 LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                    itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, false, true) }
+                    itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, null, 0.dp, false, true) }
                 }
             1 ->
                 LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                    itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, true, true) }
+                    itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, null, 0.dp, true, true) }
                 }
             2 ->
                 LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                    itemsIndexed(items) { i, t -> cell(i, t, 44.dp, 10.dp, true, true) }
+                    itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, 44.dp, 10.dp, true, true) }
                 }
             3 ->
                 LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                    itemsIndexed(items) { i, t -> cell(i, t, 84.dp, 14.dp, true, true) }
+                    itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, 84.dp, 14.dp, true, true) }
                 }
             else ->
                 LazyVerticalGrid(
@@ -235,7 +238,7 @@ internal fun <T> PinchCollection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    itemsIndexed(items) { i, t -> cell(i, t, null, if (l == 4) 14.dp else 20.dp, true, false) }
+                    itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, null, if (l == 4) 14.dp else 20.dp, true, false) }
                 }
         }
     }

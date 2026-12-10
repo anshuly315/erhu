@@ -329,6 +329,7 @@ internal fun LocalHome(
                 title = { it.name }, subtitle = { "${songsLabel(it.songs.size)} · /${it.path}" },
                 art = { f, m, c -> LocalArt(f.songs.first(), m, c) },
                 menu = { f, o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) },
+                key = { it.path },
                 onClick = { go(LPage.Folder(folders[it].path)) },
             )
         }
@@ -350,6 +351,7 @@ internal fun LocalHome(
                 title = { it.first }, subtitle = { "${songsLabel(it.second.size)}" },
                 art = { g, m, c -> LocalArt(g.second.first(), m, c) },
                 menu = { g, o, c -> GroupMenu(o, c, g.second, g.first, library, playlists, ::play) },
+                key = { it.first },
                 onClick = { go(LPage.Genre(genres[it].first)) },
             )
         }
@@ -477,11 +479,11 @@ private fun MixHero(mixes: List<SmartMix>, onOpen: (SmartMix) -> Unit, onPlay: (
 }
 
 @Composable
-private fun TrackActions(songs: List<LocalSong>, name: String, play: (List<LocalSong>, Int, String) -> Unit) {
+private fun TrackActions(songs: List<LocalSong>, name: String, play: (List<LocalSong>, Int, String) -> Unit, showCount: Boolean = true) {
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Chip("▶ Play all", true) { play(songs, 0, name) }
         Chip("Shuffle", false) { play(songs.shuffled(), 0, name) }
-        Text("${songsLabel(songs.size)}", color = Muted, fontSize = 13.sp)
+        if (showCount) Text("${songsLabel(songs.size)}", color = Muted, fontSize = 13.sp)
     }
 }
 
@@ -652,7 +654,7 @@ private fun SongListPage(
         if (songs.isEmpty()) {
             Text(emptyText, color = Muted, modifier = Modifier.padding(20.dp))
         } else {
-            TrackActions(songs, queueName, play)
+            TrackActions(songs, queueName, play, showCount = false)
             Box(Modifier.weight(1f)) { SongPinch(songs, library, favIds, playlists, level, onLevel, bottomPadding, queueName, play) }
         }
     }
