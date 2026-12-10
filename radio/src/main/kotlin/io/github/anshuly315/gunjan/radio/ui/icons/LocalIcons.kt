@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * Material Symbols Rounded (opsz 24, wght 400, FILL 1, GRAD 0, ROND 50; FavoriteBorder is FILL 0), from
+ * Material Symbols Rounded (opsz 24, wght 400, FILL 1, GRAD 0, ROND 50; FavoriteBorder, AlbumOutline and ArtistOutline are FILL 0), from
  * Google's generator, for the Local tab. The radio module cannot see composeApp's SimpIcons.
  */
 internal object LocalIcons
@@ -1898,3 +1898,414 @@ internal val LocalIcons.GraphicEq: ImageVector
   }
 
 private var _GraphicEq: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.Audiotrack: ImageVector
+  get() {
+    if (_Audiotrack != null) {
+      return _Audiotrack!!
+    }
+    _Audiotrack =
+      ImageVector.Builder(
+          name = "Audiotrack",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(7.18f, 19.83f)
+            quadTo(6f, 18.65f, 6f, 17f)
+            reflectiveQuadTo(7.18f, 14.18f)
+            reflectiveQuadTo(10f, 13f)
+            quadToRelative(0.58f, 0f, 1.06f, 0.14f)
+            reflectiveQuadTo(12f, 13.55f)
+            verticalLineTo(4f)
+            quadTo(12f, 3.57f, 12.29f, 3.29f)
+            reflectiveQuadTo(13f, 3f)
+            horizontalLineToRelative(4f)
+            quadToRelative(0.43f, 0f, 0.71f, 0.29f)
+            reflectiveQuadTo(18f, 4f)
+            verticalLineTo(6f)
+            quadToRelative(0f, 0.43f, -0.29f, 0.71f)
+            reflectiveQuadTo(17f, 7f)
+            horizontalLineTo(14f)
+            verticalLineTo(17f)
+            quadToRelative(0f, 1.65f, -1.17f, 2.82f)
+            reflectiveQuadTo(10f, 21f)
+            reflectiveQuadTo(7.18f, 19.83f)
+            close()
+          }
+        }
+        .build()
+    return _Audiotrack!!
+  }
+
+private var _Audiotrack: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.AlbumOutline: ImageVector
+  get() {
+    if (_AlbumOutline != null) {
+      return _AlbumOutline!!
+    }
+    _AlbumOutline =
+      ImageVector.Builder(
+          name = "AlbumOutline",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(12f, 16.5f)
+            quadToRelative(1.88f, 0f, 3.19f, -1.31f)
+            reflectiveQuadTo(16.5f, 12f)
+            reflectiveQuadTo(15.19f, 8.81f)
+            reflectiveQuadTo(12f, 7.5f)
+            reflectiveQuadTo(8.81f, 8.81f)
+            reflectiveQuadTo(7.5f, 12f)
+            reflectiveQuadToRelative(1.31f, 3.19f)
+            reflectiveQuadTo(12f, 16.5f)
+            close()
+            moveTo(11.29f, 12.71f)
+            quadTo(11f, 12.43f, 11f, 12f)
+            reflectiveQuadToRelative(0.29f, -0.71f)
+            reflectiveQuadTo(12f, 11f)
+            reflectiveQuadToRelative(0.71f, 0.29f)
+            reflectiveQuadTo(13f, 12f)
+            reflectiveQuadToRelative(-0.29f, 0.71f)
+            reflectiveQuadTo(12f, 13f)
+            reflectiveQuadTo(11.29f, 12.71f)
+            close()
+            moveTo(12f, 22f)
+            quadTo(9.93f, 22f, 8.1f, 21.21f)
+            quadTo(6.28f, 20.43f, 4.93f, 19.08f)
+            quadTo(3.58f, 17.73f, 2.79f, 15.9f)
+            reflectiveQuadTo(2f, 12f)
+            quadTo(2f, 9.92f, 2.79f, 8.1f)
+            quadTo(3.58f, 6.27f, 4.93f, 4.93f)
+            quadTo(6.28f, 3.57f, 8.1f, 2.79f)
+            quadTo(9.93f, 2f, 12f, 2f)
+            reflectiveQuadToRelative(3.9f, 0.79f)
+            reflectiveQuadToRelative(3.17f, 2.14f)
+            quadToRelative(1.35f, 1.35f, 2.14f, 3.17f)
+            quadTo(22f, 9.92f, 22f, 12f)
+            reflectiveQuadToRelative(-0.79f, 3.9f)
+            reflectiveQuadToRelative(-2.14f, 3.17f)
+            quadToRelative(-1.35f, 1.35f, -3.17f, 2.14f)
+            reflectiveQuadTo(12f, 22f)
+            close()
+            moveToRelative(0f, -2f)
+            quadToRelative(3.35f, 0f, 5.68f, -2.32f)
+            reflectiveQuadTo(20f, 12f)
+            reflectiveQuadTo(17.68f, 6.32f)
+            reflectiveQuadTo(12f, 4f)
+            reflectiveQuadTo(6.33f, 6.32f)
+            reflectiveQuadTo(4f, 12f)
+            reflectiveQuadToRelative(2.33f, 5.68f)
+            reflectiveQuadTo(12f, 20f)
+            close()
+            moveToRelative(0f, -8f)
+            close()
+          }
+        }
+        .build()
+    return _AlbumOutline!!
+  }
+
+private var _AlbumOutline: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.Artist: ImageVector
+  get() {
+    if (_Artist != null) {
+      return _Artist!!
+    }
+    _Artist =
+      ImageVector.Builder(
+          name = "Artist",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(15.73f, 19.27f)
+            quadTo(15f, 18.55f, 15f, 17.5f)
+            reflectiveQuadToRelative(0.73f, -1.78f)
+            reflectiveQuadTo(17.5f, 15f)
+            quadToRelative(0.2f, 0f, 0.45f, 0.04f)
+            reflectiveQuadTo(18.5f, 15.2f)
+            verticalLineTo(11f)
+            quadToRelative(0f, -0.43f, 0.29f, -0.71f)
+            reflectiveQuadTo(19.5f, 10f)
+            horizontalLineTo(21f)
+            quadToRelative(0.43f, 0f, 0.71f, 0.29f)
+            reflectiveQuadTo(22f, 11f)
+            reflectiveQuadToRelative(-0.29f, 0.71f)
+            reflectiveQuadTo(21f, 12f)
+            horizontalLineTo(20f)
+            verticalLineToRelative(5.5f)
+            quadToRelative(0f, 1.05f, -0.72f, 1.77f)
+            reflectiveQuadTo(17.5f, 20f)
+            reflectiveQuadTo(15.73f, 19.27f)
+            close()
+            moveTo(8.18f, 10.83f)
+            quadTo(7f, 9.65f, 7f, 8f)
+            reflectiveQuadTo(8.18f, 5.18f)
+            reflectiveQuadTo(11f, 4f)
+            reflectiveQuadToRelative(2.83f, 1.18f)
+            reflectiveQuadTo(15f, 8f)
+            reflectiveQuadToRelative(-1.17f, 2.82f)
+            reflectiveQuadTo(11f, 12f)
+            reflectiveQuadTo(8.18f, 10.83f)
+            close()
+            moveTo(4f, 20f)
+            quadTo(3.58f, 20f, 3.29f, 19.71f)
+            quadTo(3f, 19.43f, 3f, 19f)
+            verticalLineTo(17.2f)
+            quadTo(3f, 16.33f, 3.44f, 15.63f)
+            reflectiveQuadTo(4.6f, 14.55f)
+            quadTo(6.15f, 13.77f, 7.75f, 13.39f)
+            reflectiveQuadTo(11f, 13f)
+            quadToRelative(0.7f, 0f, 1.39f, 0.07f)
+            reflectiveQuadToRelative(1.39f, 0.22f)
+            quadToRelative(0.43f, 0.1f, 0.54f, 0.53f)
+            reflectiveQuadTo(14.08f, 14.6f)
+            quadToRelative(-0.53f, 0.63f, -0.79f, 1.36f)
+            reflectiveQuadTo(13.03f, 17.5f)
+            quadToRelative(0f, 0.32f, 0.04f, 0.64f)
+            reflectiveQuadToRelative(0.14f, 0.64f)
+            quadToRelative(0.13f, 0.45f, -0.11f, 0.84f)
+            reflectiveQuadTo(12.43f, 20f)
+            horizontalLineTo(4f)
+            close()
+          }
+        }
+        .build()
+    return _Artist!!
+  }
+
+private var _Artist: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.ArtistOutline: ImageVector
+  get() {
+    if (_ArtistOutline != null) {
+      return _ArtistOutline!!
+    }
+    _ArtistOutline =
+      ImageVector.Builder(
+          name = "ArtistOutline",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(15.73f, 19.27f)
+            quadTo(15f, 18.55f, 15f, 17.5f)
+            reflectiveQuadToRelative(0.73f, -1.78f)
+            reflectiveQuadTo(17.5f, 15f)
+            quadToRelative(0.2f, 0f, 0.45f, 0.04f)
+            reflectiveQuadTo(18.5f, 15.2f)
+            verticalLineTo(11f)
+            quadToRelative(0f, -0.43f, 0.29f, -0.71f)
+            reflectiveQuadTo(19.5f, 10f)
+            horizontalLineTo(21f)
+            quadToRelative(0.43f, 0f, 0.71f, 0.29f)
+            reflectiveQuadTo(22f, 11f)
+            reflectiveQuadToRelative(-0.29f, 0.71f)
+            reflectiveQuadTo(21f, 12f)
+            horizontalLineTo(20f)
+            verticalLineToRelative(5.5f)
+            quadToRelative(0f, 1.05f, -0.72f, 1.77f)
+            reflectiveQuadTo(17.5f, 20f)
+            reflectiveQuadTo(15.73f, 19.27f)
+            close()
+            moveTo(4f, 20f)
+            quadTo(3.58f, 20f, 3.29f, 19.71f)
+            quadTo(3f, 19.43f, 3f, 19f)
+            verticalLineTo(17.2f)
+            quadTo(3f, 16.33f, 3.44f, 15.63f)
+            reflectiveQuadTo(4.6f, 14.55f)
+            quadTo(6.15f, 13.77f, 7.75f, 13.39f)
+            reflectiveQuadTo(11f, 13f)
+            quadToRelative(0.58f, 0f, 1.18f, 0.04f)
+            reflectiveQuadToRelative(1.18f, 0.16f)
+            quadToRelative(0.52f, 0.1f, 0.72f, 0.45f)
+            reflectiveQuadToRelative(0.15f, 0.73f)
+            reflectiveQuadToRelative(-0.35f, 0.65f)
+            reflectiveQuadTo(13.1f, 15.2f)
+            quadTo(12.58f, 15.1f, 12.06f, 15.05f)
+            reflectiveQuadTo(11f, 15f)
+            quadTo(9.58f, 15f, 8.2f, 15.35f)
+            reflectiveQuadToRelative(-2.7f, 1f)
+            quadTo(5.28f, 16.48f, 5.14f, 16.7f)
+            quadTo(5f, 16.93f, 5f, 17.2f)
+            verticalLineTo(18f)
+            horizontalLineToRelative(7.33f)
+            quadToRelative(0.5f, 0f, 0.75f, 0.31f)
+            reflectiveQuadTo(13.33f, 19f)
+            reflectiveQuadToRelative(-0.25f, 0.69f)
+            reflectiveQuadTo(12.33f, 20f)
+            horizontalLineTo(4f)
+            close()
+            moveTo(8.18f, 10.83f)
+            quadTo(7f, 9.65f, 7f, 8f)
+            reflectiveQuadTo(8.18f, 5.18f)
+            reflectiveQuadTo(11f, 4f)
+            reflectiveQuadToRelative(2.83f, 1.18f)
+            reflectiveQuadTo(15f, 8f)
+            reflectiveQuadToRelative(-1.17f, 2.82f)
+            reflectiveQuadTo(11f, 12f)
+            reflectiveQuadTo(8.18f, 10.83f)
+            close()
+            moveTo(12.41f, 9.41f)
+            quadTo(13f, 8.82f, 13f, 8f)
+            reflectiveQuadTo(12.41f, 6.59f)
+            reflectiveQuadTo(11f, 6f)
+            quadTo(10.18f, 6f, 9.59f, 6.59f)
+            quadTo(9f, 7.18f, 9f, 8f)
+            reflectiveQuadTo(9.59f, 9.41f)
+            reflectiveQuadTo(11f, 10f)
+            reflectiveQuadTo(12.41f, 9.41f)
+            close()
+            moveTo(11f, 8f)
+            close()
+            moveToRelative(0f, 10f)
+            close()
+          }
+        }
+        .build()
+    return _ArtistOutline!!
+  }
+
+private var _ArtistOutline: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.Piano: ImageVector
+  get() {
+    if (_Piano != null) {
+      return _Piano!!
+    }
+    _Piano =
+      ImageVector.Builder(
+          name = "Piano",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(5f, 21f)
+            quadTo(4.18f, 21f, 3.59f, 20.41f)
+            reflectiveQuadTo(3f, 19f)
+            verticalLineTo(5f)
+            quadTo(3f, 4.17f, 3.59f, 3.59f)
+            reflectiveQuadTo(5f, 3f)
+            horizontalLineTo(19f)
+            quadToRelative(0.83f, 0f, 1.41f, 0.59f)
+            reflectiveQuadTo(21f, 5f)
+            verticalLineTo(19f)
+            quadToRelative(0f, 0.82f, -0.59f, 1.41f)
+            reflectiveQuadTo(19f, 21f)
+            horizontalLineTo(5f)
+            close()
+            moveTo(5f, 19f)
+            horizontalLineTo(8.25f)
+            verticalLineTo(14.5f)
+            horizontalLineTo(8f)
+            quadToRelative(-0.42f, 0f, -0.71f, -0.29f)
+            quadTo(7f, 13.93f, 7f, 13.5f)
+            verticalLineTo(5f)
+            horizontalLineTo(5f)
+            verticalLineTo(19f)
+            close()
+            moveToRelative(10.75f, 0f)
+            horizontalLineTo(19f)
+            verticalLineTo(5f)
+            horizontalLineTo(17f)
+            verticalLineToRelative(8.5f)
+            quadToRelative(0f, 0.42f, -0.29f, 0.71f)
+            reflectiveQuadTo(16f, 14.5f)
+            horizontalLineTo(15.75f)
+            verticalLineTo(19f)
+            close()
+            moveToRelative(-6f, 0f)
+            horizontalLineToRelative(4.5f)
+            verticalLineTo(14.5f)
+            horizontalLineTo(14f)
+            quadToRelative(-0.42f, 0f, -0.71f, -0.29f)
+            quadTo(13f, 13.93f, 13f, 13.5f)
+            verticalLineTo(5f)
+            horizontalLineTo(11f)
+            verticalLineToRelative(8.5f)
+            quadToRelative(0f, 0.42f, -0.29f, 0.71f)
+            reflectiveQuadTo(10f, 14.5f)
+            horizontalLineTo(9.75f)
+            verticalLineTo(19f)
+            close()
+          }
+        }
+        .build()
+    return _Piano!!
+  }
+
+private var _Piano: ImageVector? = null

@@ -1,6 +1,12 @@
 package io.github.anshuly315.gunjan.radio.ui
 
 import io.github.anshuly315.gunjan.radio.ui.icons.GraphicEq
+import io.github.anshuly315.gunjan.radio.ui.icons.PlaylistPlay
+import io.github.anshuly315.gunjan.radio.ui.icons.Piano
+import io.github.anshuly315.gunjan.radio.ui.icons.ArtistOutline
+import io.github.anshuly315.gunjan.radio.ui.icons.Artist
+import io.github.anshuly315.gunjan.radio.ui.icons.AlbumOutline
+import io.github.anshuly315.gunjan.radio.ui.icons.Audiotrack
 import io.github.anshuly315.gunjan.radio.ui.icons.Category
 import io.github.anshuly315.gunjan.radio.ui.icons.MusicNote
 import io.github.anshuly315.gunjan.radio.ui.icons.Album
@@ -31,6 +37,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.text.BasicText
@@ -206,13 +217,13 @@ internal fun LocalHome(
                 if (mixes.isNotEmpty()) item { MixHero(mixes, onOpen = { go(LPage.Mix(it.key)) }, onPlay = { play(it.songs, 0, it.title) }) }
                 item {
                     val shortcuts = buildList {
-                        add(Shortcut("Songs", LocalIcons.MusicNote, Color(0xFF6EE7C8)) { go(LPage.Songs) })
-                        add(Shortcut("Albums", LocalIcons.Album, Color(0xFFFFB86B)) { go(LPage.Albums) })
-                        add(Shortcut("Artists", LocalIcons.Person, Color(0xFF8EC5FF)) { go(LPage.Artists) })
+                        add(Shortcut("Songs", LocalIcons.Audiotrack, LocalIcons.Audiotrack, Color(0xFF6EE7C8)) { go(LPage.Songs) })
+                        add(Shortcut("Albums", LocalIcons.AlbumOutline, LocalIcons.Album, Color(0xFFFFB86B)) { go(LPage.Albums) })
+                        add(Shortcut("Artists", LocalIcons.ArtistOutline, LocalIcons.Artist, Color(0xFF8EC5FF)) { go(LPage.Artists) })
                         // Folders lives on the Folders pill at the top (tap: this page, long press: the picker).
-                        if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Category, Color(0xFFC9A2FF)) { go(LPage.Genres) })
-                        add(Shortcut("Playlists", LocalIcons.QueueMusic, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
-                        add(Shortcut("Favourites", LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
+                        if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Piano, LocalIcons.Piano, Color(0xFFC9A2FF)) { go(LPage.Genres) })
+                        add(Shortcut("Playlists", LocalIcons.PlaylistPlay, LocalIcons.PlaylistPlay, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
+                        add(Shortcut("Favourites", LocalIcons.FavoriteBorder, LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
                         // VYBE is a pill beside Folders and Sort at the top, as in erhu.
                     }
                     ShortcutGrid(shortcuts)
@@ -926,33 +937,111 @@ private fun AlbumTrackRow(
 }
 
 
-/** One entry of Local home's shortcut grid. */
-private data class Shortcut(val label: String, val icon: ImageVector, val tint: Color, val onClick: () -> Unit)
+/** One entry of Local home's shortcut row: [icon] at rest, [pressedIcon] while lit in [tint]. */
+private data class Shortcut(val label: String, val icon: ImageVector, val pressedIcon: ImageVector, val tint: Color, val onClick: () -> Unit)
 
 /**
- * Local home's shortcuts as a compact grid of four columns: a small rounded icon tile with its
- * label under it, so every section is one tap away without a sideways row or a More chip.
+ * Local home's shortcuts as one row of round glass buttons, every section one tap away. At rest
+ * they are neutral glass with a plain icon; pressed, a button fills with its own colour, glows,
+ * squeezes slightly and its icon fills in. The colour holds briefly so a quick tap still shows it.
  */
 @Composable
 private fun ShortcutGrid(items: List<Shortcut>) {
-    // Every shortcut in one row across the screen, no scrolling: labels shrink to fit their tile.
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-        items.forEach { sc ->
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = sc.onClick).padding(horizontal = 1.dp, vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Wash), contentAlignment = Alignment.Center) {
-                    Icon(sc.icon, contentDescription = sc.label, tint = sc.tint, modifier = Modifier.size(20.dp))
+        items.forEach { sc -> ShortcutButton(sc, Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun ShortcutButton(sc: Shortcut, modifier: Modifier) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    var lit by remember { mutableStateOf(false) }
+    LaunchedEffect(interaction) {
+        var since = 0L
+        interaction.interactions.collect { i ->
+            when (i) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                    since = System.currentTimeMillis(); lit = true
                 }
-                Spacer(Modifier.height(4.dp))
-                BasicText(
-                    sc.label,
-                    style = TextStyle(color = Ink, textAlign = TextAlign.Center),
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
-                )
+                is androidx.compose.foundation.interaction.PressInteraction.Release,
+                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> launch {
+                    val held = System.currentTimeMillis() - since
+                    if (held < 260L) kotlinx.coroutines.delay(260L - held)
+                    lit = false
+                }
             }
         }
+    }
+    val p by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (lit) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(if (lit) 120 else 320),
+        label = "shortcut",
+    )
+    val restInk = Ink.copy(alpha = 0.82f)
+    val darkInk = Color(0xFF10161A)
+    Column(
+        modifier
+            .clickable(interactionSource = interaction, indication = null, onClick = sc.onClick)
+            .padding(horizontal = 1.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(48.dp).graphicsLayer {
+                val k = 1f - 0.06f * p
+                scaleX = k; scaleY = k
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Soft glow in the button's colour, spilling past its edge.
+            Box(
+                Modifier.matchParentSize().drawBehind {
+                    if (p > 0f) {
+                        val r = size.minDimension * 0.95f
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(sc.tint.copy(alpha = 0.55f * p), Color.Transparent),
+                                center = center, radius = r,
+                            ),
+                            radius = r,
+                        )
+                    }
+                },
+            )
+            Box(Modifier.matchParentSize().glass(CircleShape))
+            if (p > 0f) {
+                Box(
+                    Modifier.matchParentSize().graphicsLayer { alpha = p }.clip(CircleShape).drawBehind {
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(lerp(sc.tint, Color.White, 0.25f), sc.tint),
+                                center = Offset(size.width * 0.35f, size.height * 0.30f),
+                                radius = size.minDimension * 0.75f,
+                            ),
+                        )
+                        // Top highlight, like the glass rim.
+                        drawCircle(
+                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), endY = size.height * 0.5f),
+                        )
+                    },
+                )
+            }
+            Icon(
+                if (p > 0.5f) sc.pressedIcon else sc.icon,
+                contentDescription = sc.label,
+                tint = lerp(restInk, darkInk, p),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        BasicText(
+            sc.label,
+            style = TextStyle(
+                color = lerp(Ink, sc.tint, p),
+                textAlign = TextAlign.Center,
+                fontWeight = if (lit) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 11.sp, stepSize = 0.5.sp),
+        )
     }
 }
