@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
@@ -123,23 +124,29 @@ internal fun ErhuCardDeck(
     selectable: Boolean,
     showInfo: Boolean = true,
     frontWidthFraction: Float = 0.8f,
+    maxTallness: Float = 1f,
     onCurrentBitmap: (ImageBitmap) -> Unit = {},
     onLongPress: (() -> Unit)? = null,
 ) {
     val pager = state.artworkPagerState
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val pad = if (showInfo) 10.dp else 12.dp
+        val pad = 10.dp
         val showAlbum = showInfo && maxHeight >= 340.dp
         val metaH = if (showInfo) (62.dp + if (showAlbum) 18.dp else 0.dp) else 0.dp
         // Room for the card stacked behind, which is drawn larger, so it is never cut off top or bottom.
         val usableHeight = maxHeight / STACKED_BEHIND_SCALE
-        val artSide = minOf(maxWidth * frontWidthFraction - pad * 2, usableHeight - metaH - pad * 2).coerceAtLeast(140.dp)
-        val cardW = artSide + pad * 2
-        val cardH = artSide + pad * 2 + metaH
+        // The artwork frame may be taller than wide (up to [maxTallness]) so the cards fill more of
+        // the page; the cover is cropped to it. Short pages fall back to a square, then shrink.
+        val widthBased = maxWidth * frontWidthFraction - pad * 2
+        val heightRoom = usableHeight - metaH - pad * 2
+        val artHeight = minOf(widthBased * maxTallness, heightRoom).coerceAtLeast(140.dp)
+        val artWidth = minOf(widthBased, artHeight).coerceAtLeast(140.dp)
+        val cardW = artWidth + pad * 2
+        val cardH = artHeight + pad * 2 + metaH
         val sidePad = ((maxWidth - cardW) / 2).coerceAtLeast(0.dp)
-        // erhu: Radius.large (16dp) on the artwork, plus the card padding on the card around it.
-        val artShape = RoundedCornerShape(16.dp)
-        val shape = RoundedCornerShape(16.dp + pad)
+        // Tinted glass: a soft 18dp corner on the artwork, the card padding on the card around it.
+        val artShape = RoundedCornerShape(18.dp)
+        val shape = RoundedCornerShape(18.dp + pad)
         HorizontalPager(
             state = pager,
             contentPadding = PaddingValues(horizontal = sidePad),
@@ -186,7 +193,7 @@ internal fun ErhuCardDeck(
                     .graphicsLayer { depthCard(signed(), stack(), hideLeft) }
                     .then(if (glass) Modifier.liquidGlass(backdrop, shape, interactive = false) else Modifier)
                     .clip(shape)
-                    .erhuCardSurface(cardColors, shape, artSide + pad * 2, glass)
+                    .erhuCardSurface(cardColors, shape, glass)
                     .combinedClickable(
                         onClick = { if (!isCurrent && selectable) actions.onSeekToQueueIndex(page) },
                         onLongClick = onLongPress,
@@ -210,7 +217,7 @@ internal fun ErhuCardDeck(
                             val fallback = url?.replace("maxresdefault", "hqdefault")
                             if (fallback != null && fallback != url) url = fallback
                         },
-                        modifier = Modifier.size(artSide).clip(artShape),
+                        modifier = Modifier.size(artWidth, artHeight).clip(artShape),
                     )
                     if (showInfo) {
                         Row(
@@ -251,7 +258,7 @@ internal fun ErhuCardDeck(
                         Box(
                             Modifier
                                 .padding(pad)
-                                .size(artSide)
+                                .size(artWidth, artHeight)
                                 .clip(artShape)
                                 .background(Color.Black),
                             contentAlignment = Alignment.Center,
@@ -349,31 +356,44 @@ private fun androidx.compose.ui.graphics.GraphicsLayerScope.depthCard(
     alpha = vanish * (1f - gathered)
 }
 
-/** erhu's card material: diagonal gradient body, light along the top, a soft shade under the artwork, lower shade and a rim. */
+/**
+ * Tinted glass: the card body is a muted, darker tint of the song's own colours, part see-through
+ * (over real glass on the blurred background, over the soft mesh otherwise), with light along the
+ * top edge and a hairline instead of a thick rim.
+ */
 private fun Modifier.erhuCardSurface(
     colors: ErhuColors,
     shape: androidx.compose.ui.graphics.Shape,
-    infoTop: Dp,
     glass: Boolean,
 ): Modifier =
     drawWithCache {
-        // Over real glass the tint stays light so the frost shows; behind the text it is still readable.
-        val bodyAlpha = if (glass) 0.45f else 1f
-        val body = Brush.linearGradient(colors.card.map { it.copy(alpha = it.alpha * bodyAlpha) }, start = Offset.Zero, end = Offset(size.width, size.height))
-        val top = infoTop.toPx()
-        val light = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent), startY = 0f, endY = 22.dp.toPx())
-        val step = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f), Color.Transparent), startY = top - 1f, endY = top + 14.dp.toPx())
-        val lower = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f)), startY = size.height * 0.82f, endY = size.height)
-        val rim = Brush.verticalGradient(listOf(colors.rim.copy(alpha = 0.5f), colors.rim.copy(alpha = 0.12f), Color.Black.copy(alpha = 0.22f)))
+        val light = colors.card.first().muted()
+        val deep = lerp(colors.card.last().muted(), Color.Black, 0.4f)
+        val body =
+            Brush.linearGradient(
+                listOf(
+                    light.copy(alpha = if (glass) 0.30f else 0.40f),
+                    deep.copy(alpha = if (glass) 0.55f else 0.78f),
+                ),
+                start = Offset(size.width * 0.3f, 0f),
+                end = Offset(size.width * 0.7f, size.height),
+            )
+        val sheen = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent), startY = 0f, endY = 36.dp.toPx())
+        val edge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.04f)))
         val outline = shape.createOutline(size, layoutDirection, this)
+        val hairline = 0.8.dp.toPx()
         onDrawBehind {
             drawRect(body)
-            drawRect(light)
-            drawRect(step)
-            drawRect(lower)
-            drawOutline(outline, rim, style = Stroke(width = 2.dp.toPx()))
+            drawRect(sheen)
+            drawOutline(outline, edge, style = Stroke(width = hairline))
         }
     }
+
+/** Pulls a colour a third of the way to its own grey, so a loud sleeve tints the glass rather than paints it. */
+private fun Color.muted(): Color {
+    val grey = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+    return lerp(this, Color(grey, grey, grey, alpha), 0.35f)
+}
 
 @Composable
 private fun RoundButton(

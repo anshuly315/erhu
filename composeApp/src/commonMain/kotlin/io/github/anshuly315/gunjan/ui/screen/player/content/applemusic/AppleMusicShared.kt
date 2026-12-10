@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -95,6 +96,12 @@ import io.github.anshuly315.gunjan.ui.icon.FastForward
 import io.github.anshuly315.gunjan.ui.icon.FastRewind
 import io.github.anshuly315.gunjan.ui.icon.Groups
 import io.github.anshuly315.gunjan.ui.icon.Headphones
+import io.github.anshuly315.gunjan.ui.icon.Bluetooth
+import io.github.anshuly315.gunjan.ui.icon.MusicCast
+import io.github.anshuly315.gunjan.ui.icon.Smartphone
+import com.maxrave.domain.data.player.AudioOutputKind
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import io.github.anshuly315.gunjan.ui.icon.Lyrics
 import io.github.anshuly315.gunjan.ui.icon.MoreVert
 import io.github.anshuly315.gunjan.ui.icon.Pause
@@ -1041,6 +1048,7 @@ internal fun AppleMusicBottomCluster(
     onOpenOutput: () -> Unit,
     modifier: Modifier = Modifier,
     topPadding: Dp = 8.dp,
+    outputChip: AppleMusicOutputChip? = null,
 ) {
     val localDensity = LocalDensity.current
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = topPadding)) {
@@ -1064,6 +1072,12 @@ internal fun AppleMusicBottomCluster(
             onOpenListenTogether = actions.onOpenListenTogether,
             onOpenComments = { if (state.commentsAvailable) actions.onShowComments() },
         )
+        if (outputChip != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            AppleMusicOutputChipRow(outputName = outputName, chip = outputChip, typography = typography, onOpenOutput = onOpenOutput)
+            Spacer(modifier = Modifier.height(with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() } + 6.dp))
+            return@Column
+        }
         Spacer(modifier = Modifier.height(14.dp))
         // Crossfaded, since it changes on its own — a headset connecting renames the line under the
         // user's thumb. Tappable: it names the output, so it opens the output sheet.
@@ -1099,5 +1113,59 @@ internal fun AppleMusicBottomCluster(
                     with(localDensity) { WindowInsets.systemBars.getBottom(localDensity).toDp() } + 36.dp,
                 ),
         )
+    }
+}
+
+
+/**
+ * The Cards player's output line, after Poweramp: what the sound leaves by, with its icon, sitting
+ * low over the gesture bar. A tap switches straight to the next output when there is one to switch
+ * to; a long press (or a tap while casting or with nothing else plugged in) opens the output sheet.
+ */
+internal class AppleMusicOutputChip(
+    val kind: AudioOutputKind?,
+    val casting: Boolean,
+    val onSwitch: (() -> Unit)?,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppleMusicOutputChipRow(
+    outputName: String?,
+    chip: AppleMusicOutputChip,
+    typography: AppleMusicTypography,
+    onOpenOutput: () -> Unit,
+) {
+    val icon =
+        when {
+            chip.casting -> SimpIcons.MusicCast
+            chip.kind == AudioOutputKind.BLUETOOTH -> SimpIcons.Bluetooth
+            chip.kind == AudioOutputKind.WIRED || chip.kind == AudioOutputKind.USB -> SimpIcons.Headphones
+            else -> SimpIcons.Smartphone
+        }
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Crossfade(targetState = icon to outputName.orEmpty(), animationSpec = tween(300), label = "cardsOutputChip") { (glyph, name) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .combinedClickable(
+                            onClick = { chip.onSwitch?.invoke() ?: onOpenOutput() },
+                            onLongClick = onOpenOutput,
+                        ).padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Icon(glyph, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = name,
+                    style = typography.footer.copy(color = Color.White.copy(alpha = 0.85f)),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 220.dp),
+                )
+            }
+        }
     }
 }

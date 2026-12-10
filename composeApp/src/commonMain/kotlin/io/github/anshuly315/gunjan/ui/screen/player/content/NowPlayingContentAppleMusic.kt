@@ -96,6 +96,7 @@ import io.github.anshuly315.gunjan.ui.icon.SimpIcons
 import io.github.anshuly315.gunjan.ui.icon.Subtitles
 import io.github.anshuly315.gunjan.ui.icon.SubtitlesOff
 import io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.AppleMusicBottomCluster
+import io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.AppleMusicOutputChip
 import io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.AppleMusicHeaderActions
 import io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.AppleMusicLyricStrip
 import io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.AppleMusicLyricsView
@@ -242,10 +243,20 @@ fun NowPlayingContentAppleMusic(
                     else -> glassCardsByDefault
                 }
             val scope = rememberCoroutineScope()
+            // Poweramp's output line: a tap moves the sound to the next output the phone has.
+            val activeIndex = audioOutputs.indexOfFirst { it.isActive }
+            val nextOutput =
+                if (!state.castState.isRemote && audioOutputs.size >= 2) audioOutputs[(activeIndex + 1).mod(audioOutputs.size)] else null
             AppleMusicCards(
                 stacked = stacked,
                 glass = glass,
                 backdrop = panelBackdrop,
+                outputChip =
+                    AppleMusicOutputChip(
+                        kind = audioOutputs.getOrNull(activeIndex)?.kind,
+                        casting = state.castState.isRemote,
+                        onSwitch = nextOutput?.let { next -> { player.selectAudioOutput(next.id) } },
+                    ),
                 onToggleLayout = {
                     scope.launch { dataStore.putString(ERHU_STACKED_KEY, if (stacked) ERHU_LAYOUT_CAROUSEL else ERHU_LAYOUT_STACKED) }
                 },
@@ -516,7 +527,7 @@ private fun AppleMusicMainView(
                         .fillMaxWidth()
                         .padding(top = cardsTop)
                         .height((maxHeight - cardsTop - bottomContentHeightDp.dp).coerceAtLeast(CARDS_MIN_HEIGHT))
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 4.dp),
                 ) {
                     ErhuCardDeck(
                         state = state,
@@ -527,6 +538,7 @@ private fun AppleMusicMainView(
                         selectable = !cards.stacked,
                         showInfo = false,
                         frontWidthFraction = CARDS_FRONT_WIDTH_FRACTION,
+                        maxTallness = CARDS_MAX_TALLNESS,
                         onCurrentBitmap = { coverBitmap = it },
                         onLongPress = cards.onToggleLayout,
                     )
@@ -727,6 +739,7 @@ private fun AppleMusicMainView(
                     onOpenOutput = onOpenOutput,
                     // The lyric sits right on the progress bar: it is read with the bar, not the title.
                     topPadding = 2.dp,
+                    outputChip = cards?.outputChip,
                 )
             }
             // Idle overlay — replaces the (now invisible) title row + cluster while a fullscreen
@@ -1599,6 +1612,7 @@ internal class AppleMusicCards(
     val stacked: Boolean,
     val glass: Boolean,
     val backdrop: PlatformBackdrop,
+    val outputChip: AppleMusicOutputChip?,
     val onToggleLayout: () -> Unit,
     val onToggleBackground: () -> Unit,
 )
@@ -1632,4 +1646,7 @@ private val CARDS_MIN_HEIGHT = 180.dp
  * The front card's share of the page width. erhu draws its card at 80% with the title inside it;
  * here the title row lives below the cards, so the card is the artwork alone and can take more.
  */
-private const val CARDS_FRONT_WIDTH_FRACTION = 0.9f
+private const val CARDS_FRONT_WIDTH_FRACTION = 0.92f
+
+/** How much taller than wide the cards' artwork may be, so the cards cover more of the page. */
+private const val CARDS_MAX_TALLNESS = 1.2f
