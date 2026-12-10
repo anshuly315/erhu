@@ -154,6 +154,6 @@ class RadioBrowserApi {
     }
 
     private companion object {
-        const val USER_AGENT = "Gunjan/1.0 (+https://github.com/anshuly315/erhu)"
+        const val USER_AGENT = "Gunjan/1.0 (+https://github.com/anshuly315/gunjan)"
     }
 }

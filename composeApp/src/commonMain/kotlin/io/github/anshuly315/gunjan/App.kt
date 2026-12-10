@@ -954,7 +954,7 @@ fun App(
                                 onClick = {
                                     shouldShowUpdateDialog = false
                                     viewModel.showedUpdateDialog = false
-                                    openUrl(Config.SWAR_RELEASES_URL)
+                                    openUrl(Config.GUNJAN_RELEASES_URL)
                                 },
                             ) {
                                 Text(
