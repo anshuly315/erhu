@@ -212,7 +212,7 @@ internal fun LocalHome(
                         if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Category, Color(0xFFC9A2FF)) { go(LPage.Genres) })
                         add(Shortcut("Playlists", LocalIcons.QueueMusic, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
                         add(Shortcut("Favourites", LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
-                        add(Shortcut("VYBE", LocalIcons.GraphicEq, Ink) { onVybe() })
+                        // VYBE is a pill beside Folders and Sort at the top, as in erhu.
                     }
                     ShortcutGrid(shortcuts)
                     Spacer(Modifier.height(16.dp))

@@ -676,6 +676,21 @@ private fun LocalMusicPage(
             },
             sortMenu = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                // VYBE, erhu's on-device "describe what you want to hear", with erhu's boombox icon.
+                Row(
+                    Modifier.glass(RoundedCornerShape(50)).clickable { showVybe = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(io.github.anshuly315.gunjan.radio.R.drawable.ic_vybe_boombox),
+                        contentDescription = null,
+                        tint = Ink,
+                        modifier = Modifier.size(width = 18.dp, height = 12.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Vybe", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.width(8.dp))
                 Text(
                     "Folders", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.glass(RoundedCornerShape(50)).clickable { foldersOpen = true }.padding(horizontal = 14.dp, vertical = 8.dp),
