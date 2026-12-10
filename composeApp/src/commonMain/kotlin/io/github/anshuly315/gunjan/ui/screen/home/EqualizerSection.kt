@@ -1,5 +1,6 @@
 package io.github.anshuly315.gunjan.ui.screen.home
 
+import io.github.anshuly315.gunjan.ui.component.JellyMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -157,7 +157,7 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                DropdownMenu(expanded = presetMenuOpen, onDismissRequest = { presetMenuOpen = false }) {
+                JellyMenu(expanded = presetMenuOpen, onDismissRequest = { presetMenuOpen = false }) {
                     EQUALIZER_PRESETS.forEach { preset ->
                         DropdownMenuItem(
                             text = { Text(text = preset.name, style = typo().bodyMedium) },

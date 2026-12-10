@@ -579,7 +579,7 @@ private fun PlaylistMenu(
             dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } },
         )
     }
-    DropdownMenu(expanded = open, onDismissRequest = close) {
+    JellyMenu(expanded = open, onDismissRequest = close) {
         if (songs.isNotEmpty()) {
             DropdownMenuItem(text = { Text("Play") }, onClick = { close(); play(songs, 0, p.name) })
             DropdownMenuItem(text = { Text("Shuffle") }, onClick = { close(); play(songs.shuffled(), 0, p.name) })
@@ -722,7 +722,7 @@ private fun PlaylistPage(
         PageHeader(p.name, back) {
             Box {
                 Text("⋮", color = Ink, fontSize = 22.sp, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                JellyMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
                     DropdownMenuItem(text = { Text("Delete playlist") }, onClick = { menu = false; deleting = true })
                 }

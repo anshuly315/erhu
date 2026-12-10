@@ -88,6 +88,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import io.github.anshuly315.gunjan.ui.component.playerPanelMiniBounds
+import io.github.anshuly315.gunjan.ui.component.playerPanelMiniCover
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -169,6 +172,7 @@ fun MiniPlayer(
     navController: NavController? = null,
 ) {
     val isLiquidGlassEnabled by sharedViewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    val playerPanel = io.github.anshuly315.gunjan.ui.component.LocalPlayerPanel.current
     val controllerState by sharedViewModel.controllerState.collectAsStateWithLifecycle()
     val timelineState by sharedViewModel.timeline.collectAsStateWithLifecycle()
     // The Desktop capsule's quality line between its timestamps — see toAudioQualityLabel.
@@ -299,35 +303,53 @@ fun MiniPlayer(
                         },
                     ).then(
                         Modifier
+                            .playerPanelMiniBounds(playerPanel)
                             .clip(miniPlayerShape)
                             .offset { IntOffset(0, offsetY.value.roundToInt()) }
                             .clickable(
                                 onClick = onClick,
-                            ).pointerInput(Unit) {
+                            ).pointerInput(playerPanel) {
+                                // Up pulls the player out of the mini player (phones); down, as before,
+                                // pulls the mini player away to stop playback.
+                                val tracker = VelocityTracker()
+                                var pullingUp = false
                                 detectVerticalDragGestures(
                                     onDragStart = {
+                                        tracker.resetTracking()
+                                        pullingUp = false
                                     },
                                     onVerticalDrag = { change: PointerInputChange, dragAmount: Float ->
-                                        if (offsetY.value + dragAmount > 0) {
+                                        tracker.addPosition(change.uptimeMillis, change.position)
+                                        if (playerPanel != null && (pullingUp || (dragAmount < 0f && offsetY.value <= 0f))) {
+                                            pullingUp = true
+                                            change.consume()
+                                            playerPanel.dragFromMini(dragAmount)
+                                        } else if (offsetY.value + dragAmount > 0) {
                                             coroutineScope.launch {
                                                 change.consume()
                                                 offsetY.animateTo(offsetY.value + 2 * dragAmount)
-                                                Logger.w("MiniPlayer", "Dragged ${offsetY.value}")
                                             }
                                         }
                                     },
                                     onDragCancel = {
-                                        coroutineScope.launch {
-                                            offsetY.animateTo(0f)
+                                        if (pullingUp) {
+                                            playerPanel?.release(0f)
+                                        } else {
+                                            coroutineScope.launch {
+                                                offsetY.animateTo(0f)
+                                            }
                                         }
                                     },
                                     onDragEnd = {
-                                        Logger.w("MiniPlayer", "Drag Ended")
-                                        coroutineScope.launch {
-                                            if (offsetY.value > 70) {
-                                                onClose()
+                                        if (pullingUp) {
+                                            playerPanel?.release(tracker.calculateVelocity().y)
+                                        } else {
+                                            coroutineScope.launch {
+                                                if (offsetY.value > 70) {
+                                                    onClose()
+                                                }
+                                                offsetY.animateTo(0f)
                                             }
-                                            offsetY.animateTo(0f)
                                         }
                                     },
                                 )
@@ -423,7 +445,12 @@ fun MiniPlayer(
                                     modifier =
                                         Modifier
                                             .size(if (isFlat) 26.dp else 40.dp)
-                                            .clip(if (isFlat) CircleShape else ArtworkShape),
+                                            // Where the cover flies from as the player opens.
+                                            .playerPanelMiniCover(
+                                                playerPanel,
+                                                songEntity?.thumbnails,
+                                                if (isFlat) 13.dp else 4.dp,
+                                            ).clip(if (isFlat) CircleShape else ArtworkShape),
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))

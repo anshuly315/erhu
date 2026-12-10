@@ -1,6 +1,13 @@
 package io.github.anshuly315.gunjan.ui.navigation.graph
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -46,17 +53,37 @@ fun AppNavigationGraph(
     NavHost(
         navController,
         startDestination = startDestination,
+        // Between the bar's own tabs: a quick fade-through, nothing slides. A page opened on top
+        // comes in from the trailing edge over the one it leaves, which drifts back and dims a
+        // little; Back runs the same the other way. All of it rides Compose's animation clock, so
+        // Settings › Animation speed scales it and "Off" makes it instant.
         enterTransition = {
-            fadeIn() + slideInHorizontally { -it }
+            if (isTabSwitch(initialState.destination, targetState.destination)) {
+                tabEnter()
+            } else {
+                slideInHorizontally(pushSpec) { it } + fadeIn(tween(PAGE_MS / 2))
+            }
         },
         exitTransition = {
-            fadeOut() + slideOutHorizontally { it }
+            if (isTabSwitch(initialState.destination, targetState.destination)) {
+                tabExit()
+            } else {
+                slideOutHorizontally(pushSpec) { -it / 4 } + fadeOut(tween(PAGE_MS), targetAlpha = 0.35f)
+            }
         },
         popEnterTransition = {
-            fadeIn() + slideInHorizontally { -it }
+            if (isTabSwitch(initialState.destination, targetState.destination)) {
+                tabEnter()
+            } else {
+                slideInHorizontally(pushSpec) { -it / 4 } + fadeIn(tween(PAGE_MS), initialAlpha = 0.35f)
+            }
         },
         popExitTransition = {
-            fadeOut() + slideOutHorizontally { it }
+            if (isTabSwitch(initialState.destination, targetState.destination)) {
+                tabExit()
+            } else {
+                slideOutHorizontally(pushSpec) { it } + fadeOut(tween(PAGE_MS / 2, delayMillis = PAGE_MS / 2))
+            }
         },
     ) {
         // Bottom bar destinations
@@ -158,3 +185,26 @@ fun AppNavigationGraph(
         )
     }
 }
+private const val PAGE_MS = 340
+private const val TAB_MS = 220
+
+private val pushSpec = tween<androidx.compose.ui.unit.IntOffset>(PAGE_MS, easing = FastOutSlowInEasing)
+
+/** The destinations the bottom bar, rail and sidebar switch between. */
+private fun NavDestination.isTab(): Boolean =
+    hasRoute<LocalDestination>() ||
+        hasRoute<RadioDestination>() ||
+        hasRoute<HomeDestination>() ||
+        hasRoute<SearchDestination>() ||
+        hasRoute<AnalyticsDestination>()
+
+private fun isTabSwitch(
+    from: NavDestination,
+    to: NavDestination,
+): Boolean = from.isTab() && to.isTab()
+
+private fun tabEnter(): EnterTransition =
+    fadeIn(tween(TAB_MS, delayMillis = TAB_MS / 3)) +
+        scaleIn(tween(TAB_MS, delayMillis = TAB_MS / 3, easing = FastOutSlowInEasing), initialScale = 0.97f)
+
+private fun tabExit(): ExitTransition = fadeOut(tween(TAB_MS / 2))

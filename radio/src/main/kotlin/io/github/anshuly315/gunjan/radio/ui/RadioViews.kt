@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -323,7 +322,7 @@ internal fun StationCollection(
         },
         menu = { s, open, close ->
             val fav = favs.any { it.uuid == s.uuid }
-            DropdownMenu(expanded = open, onDismissRequest = close) {
+            JellyMenu(expanded = open, onDismissRequest = close) {
                 DropdownMenuItem(text = { Text(if (fav) "Remove from favourites" else "Add to favourites") }, onClick = { store.toggleFavourite(s); close() })
                 DropdownMenuItem(text = { Text("Share") }, onClick = { shareStation(context, s); close() })
                 DropdownMenuItem(text = { Text("Hide this station") }, onClick = { store.hide(s.uuid); close() })

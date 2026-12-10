@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,7 +197,7 @@ private fun SortButton(
             Text("Sort", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(" ▾", color = Muted, fontSize = 14.sp)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        JellyMenu(expanded = open, onDismissRequest = { open = false }) {
             StationSort.values().forEach { o ->
                 DropdownMenuItem(
                     text = { Text(if (o == sort) "✓ ${o.label}" else o.label) },
@@ -712,7 +711,7 @@ private fun LocalMusicPage(
                         Text("Sort", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(" ▾", color = Muted, fontSize = 14.sp)
                     }
-                    DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                    JellyMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                         LocalSort.values().forEach { o ->
                             DropdownMenuItem(text = { Text(if (o == sort) "✓ ${o.label}" else o.label) }, onClick = { sort = o; sortOpen = false })
                         }

@@ -33,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -636,7 +635,7 @@ private fun LibraryFilterRow(
                 SimpIcons.FormatListBulleted,
                 stringResource(if (alphabetical) Res.string.alphabetical else Res.string.recents),
             ) { sortMenu = true }
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+            JellyMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.recents), style = typo().bodyMedium) },
                     onClick = {

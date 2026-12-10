@@ -90,6 +90,7 @@ import io.github.anshuly315.gunjan.ui.component.LocalAppDialogOpen
 import io.github.anshuly315.gunjan.ui.component.LocalNowPlayingOpen
 import io.github.anshuly315.gunjan.ui.component.LocalUserStarted
 import io.github.anshuly315.gunjan.ui.icon.ArrowForwardIos
+import io.github.anshuly315.gunjan.ui.icon.KeyboardArrowDown
 import io.github.anshuly315.gunjan.ui.icon.SimpIcons
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.AnalyticsDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.HomeDestination
@@ -519,6 +520,13 @@ fun App(
     LaunchedEffect(navBackStackEntry?.destination?.route) { barScroll.expand() }
     val isTablet = isTabletLayout()
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
+    // Phones: the mini player and the full player are one panel that grows out of the mini player.
+    // Tablets keep the side panel and the sheet; Desktop its own shell.
+    val usePlayerPanel = getPlatform() == Platform.Android && !isTablet
+    val playerPanel =
+        io.github.anshuly315.gunjan.ui.component.rememberPlayerPanelState(
+            shown = isShowNowPlaylistScreen && usePlayerPanel,
+        ) { isShowNowPlaylistScreen = it }
 
     val glassStrength by remember(viewModel) { viewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
     androidx.compose.runtime.SideEffect { io.github.anshuly315.gunjan.ui.component.GlassTuning.strength = glassStrength }
@@ -573,6 +581,9 @@ fun App(
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
         // Gradient UI (Android): one gradient behind everything; the Scaffold and the main pages are see-through.
         val pageGradient = if (isDesktopShell) null else io.github.anshuly315.gunjan.ui.theme.LocalPageGradient.current
+        CompositionLocalProvider(
+            io.github.anshuly315.gunjan.ui.component.LocalPlayerPanel provides if (usePlayerPanel) playerPanel else null,
+        ) {
         Scaffold(
             // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
             // layers of their own, so a press inside one (closing the update dialog, say) does not count.
@@ -911,7 +922,7 @@ fun App(
                     }
                 }
 
-                if (isShowNowPlaylistScreen && !isTabletLandscape) {
+                if (isShowNowPlaylistScreen && !isTabletLandscape && !usePlayerPanel) {
                     ForceDarkContent {
                         NowPlayingScreen(
                             navController = navController,
@@ -1165,6 +1176,24 @@ fun App(
                 }
             },
         )
+        // Above the Scaffold, bars included: the panel covers the whole window as it opens.
+        if (usePlayerPanel) {
+            io.github.anshuly315.gunjan.ui.component.PlayerPanelHost(
+                state = playerPanel,
+                appIsDark = !isLightScheme,
+            ) { isOpen, close ->
+                ForceDarkContent {
+                    NowPlayingScreenContent(
+                        navController = navController,
+                        sharedViewModel = viewModel,
+                        isExpanded = isOpen,
+                        dismissIcon = SimpIcons.KeyboardArrowDown,
+                        onDismiss = close,
+                    )
+                }
+            }
+        }
+        }
     }
 }
 

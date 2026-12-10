@@ -1,5 +1,6 @@
 package io.github.anshuly315.gunjan.ui.screen.home.analytics
 
+import io.github.anshuly315.gunjan.ui.component.JellyMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -565,7 +565,7 @@ private fun DayRangePill(
                 modifier = Modifier.size(18.dp),
             )
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        JellyMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             AnalyticsUiState.DayRange.entries.forEach { range ->
                 DropdownMenuItem(
                     text = {

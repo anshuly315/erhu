@@ -1,5 +1,6 @@
 package io.github.anshuly315.gunjan.ui.screen.player.content
 
+import io.github.anshuly315.gunjan.ui.component.playerPanelCover
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -217,7 +218,12 @@ internal fun ErhuCardDeck(
                             val fallback = url?.replace("maxresdefault", "hqdefault")
                             if (fallback != null && fallback != url) url = fallback
                         },
-                        modifier = Modifier.size(artWidth, artHeight).clip(artShape),
+                        modifier =
+                            Modifier
+                                .size(artWidth, artHeight)
+                                // The front card's cover is where the mini player's cover flies to.
+                                .playerPanelCover(18.dp, enabled = isCurrent)
+                                .clip(artShape),
                     )
                     if (showInfo) {
                         Row(

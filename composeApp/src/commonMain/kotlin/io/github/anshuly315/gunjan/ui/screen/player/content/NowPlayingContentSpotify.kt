@@ -2,6 +2,7 @@
 
 package io.github.anshuly315.gunjan.ui.screen.player.content
 
+import io.github.anshuly315.gunjan.ui.component.playerPanelCover
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -602,6 +603,8 @@ fun NowPlayingContentSpotify(
                                                                     .aspectRatio(if (!state.screenData.isVideo) 1f else 16f / 9)
                                                             },
                                                         ).background(Color.Transparent)
+                                                        // Where the mini player's cover flies to as the player opens.
+                                                        .playerPanelCover(4.dp, enabled = !state.screenData.isVideo || !state.shouldShowVideo)
                                                         .clip(
                                                             ArtworkShape,
                                                         ).alpha(
