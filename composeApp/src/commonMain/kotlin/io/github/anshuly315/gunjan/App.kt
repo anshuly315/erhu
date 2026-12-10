@@ -68,6 +68,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.maxrave.common.Config
 import com.maxrave.common.LibraryChipType
@@ -516,7 +517,7 @@ fun App(
     val isScrolledToTop = !barScroll.isFolded
     // A new page starts with the bar open.
     LaunchedEffect(navBackStackEntry?.destination?.route) { barScroll.expand() }
-    val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val isTablet = isTabletLayout()
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
     val glassStrength by remember(viewModel) { viewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
@@ -1194,3 +1195,16 @@ private fun rememberArtworkThemeColor(
 }
 
 private const val ARTWORK_SEED_PX = 112
+
+/**
+ * Whether the app uses its wide layout (navigation rail, side-panel player). Width alone is not
+ * enough on a phone: turned sideways it is 800+dp wide but only ~400dp tall, and the wide layout
+ * then squeezed the player into a strip with its controls over the artwork. A phone in landscape
+ * keeps the phone layout; Android needs a medium height too, Desktop windows go by width.
+ */
+@Composable
+internal fun isTabletLayout(): Boolean {
+    val sizeClass = currentWindowAdaptiveInfo().windowSizeClass
+    return sizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+        (getPlatform() == Platform.Desktop || sizeClass.isHeightAtLeastBreakpoint(HEIGHT_DP_MEDIUM_LOWER_BOUND))
+}

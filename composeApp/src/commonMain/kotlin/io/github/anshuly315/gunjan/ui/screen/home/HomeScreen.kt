@@ -1082,8 +1082,7 @@ fun HomeScreen(
                 // On a phone Settings is a long press on the Search button, so Home keeps only
                 // Create; the rail and the Desktop sidebar have no such button, so wide layouts
                 // keep the Settings icon here.
-                val wideLayout =
-                    currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
+                val wideLayout = io.github.anshuly315.gunjan.isTabletLayout()
                 val createActions: @Composable () -> Unit = {
                     CreateActions(
                         backdrop = chipBackdrop,
