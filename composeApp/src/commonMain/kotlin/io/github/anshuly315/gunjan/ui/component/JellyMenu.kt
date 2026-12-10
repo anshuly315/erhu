@@ -81,9 +81,9 @@ fun JellyMenu(
     if (!present) return
     var opensUp by remember { mutableStateOf(false) }
     var alignsEnd by remember { mutableStateOf(false) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    val localDensity = androidx.compose.ui.platform.LocalDensity.current
     val offsetPx =
-        with(density) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
+        with(localDensity) { IntOffset(offset.x.roundToPx(), offset.y.roundToPx()) }
     val provider =
         remember(offsetPx) {
             AnchoredBelow(offsetPx) { up, end ->
