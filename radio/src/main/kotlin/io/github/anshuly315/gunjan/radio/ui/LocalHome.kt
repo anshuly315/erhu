@@ -3,6 +3,9 @@ package io.github.anshuly315.gunjan.radio.ui
 import io.github.anshuly315.gunjan.radio.ui.icons.GraphicEq
 import io.github.anshuly315.gunjan.radio.ui.icons.Category
 import io.github.anshuly315.gunjan.radio.ui.icons.MusicNote
+import io.github.anshuly315.gunjan.radio.ui.icons.Album
+import io.github.anshuly315.gunjan.radio.ui.icons.Person
+import io.github.anshuly315.gunjan.radio.ui.icons.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.activity.compose.BackHandler
