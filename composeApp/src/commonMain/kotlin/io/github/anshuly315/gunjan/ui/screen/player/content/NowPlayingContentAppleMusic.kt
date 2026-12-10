@@ -1675,10 +1675,10 @@ private val CARDS_MIN_HEIGHT = 180.dp
  * The front card's share of the page width. erhu draws its card at 80% with the title inside it;
  * here the title row lives below the cards, so the card is the artwork alone and can take more.
  */
-private const val CARDS_FRONT_WIDTH_FRACTION = 0.92f
+private const val CARDS_FRONT_WIDTH_FRACTION = 0.9f
 
 /** Share of a landscape page the cards take; the controls get the rest. */
 private const val CARDS_LANDSCAPE_FRACTION = 0.46f
 
 /** How much taller than wide the cards' artwork may be, so the cards cover more of the page. */
-private const val CARDS_MAX_TALLNESS = 1.2f
+private const val CARDS_MAX_TALLNESS = 1.3f

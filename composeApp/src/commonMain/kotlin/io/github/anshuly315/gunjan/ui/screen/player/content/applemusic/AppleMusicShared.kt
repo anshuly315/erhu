@@ -1003,6 +1003,7 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
     actions: NowPlayingContentActions,
     typography: AppleMusicTypography,
     showShuffleAndRepeat: Boolean = false,
+    transportGap: Dp = 22.dp,
 ) = LeftToRight {
     // Fixed 18dp shell: the track swells on touch, but inside a CONSTANT footprint —
     // otherwise the growing slider re-measures this whole column and the artwork above
@@ -1017,7 +1018,7 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
         )
     }
     AppleMusicTimesRow(state = state, typography = typography, modifier = Modifier.padding(top = 8.dp))
-    Spacer(modifier = Modifier.height(22.dp))
+    Spacer(modifier = Modifier.height(transportGap))
     AppleMusicTransportRow(
         controllerState = state.controllerState,
         onUIEvent = actions.onUIEvent,
@@ -1053,11 +1054,19 @@ internal fun AppleMusicBottomCluster(
     val localDensity = LocalDensity.current
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = topPadding)) {
         if (getPlatform() == Platform.Android) {
-            AppleMusicPlaybackControls(state = state, actions = actions, typography = typography)
-            Spacer(modifier = Modifier.height(18.dp))
+            // The Cards page (it carries the output chip) packs the block tighter, so the cards above
+            // get the height back.
+            val compact = outputChip != null
+            AppleMusicPlaybackControls(
+                state = state,
+                actions = actions,
+                typography = typography,
+                transportGap = if (compact) 10.dp else 22.dp,
+            )
+            Spacer(modifier = Modifier.height(if (compact) 8.dp else 18.dp))
             deviceVolumeController?.let { controller ->
                 AppleMusicVolumeRow(controller = controller)
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(if (compact) 12.dp else 24.dp))
             }
         } else {
             Spacer(modifier = Modifier.height(16.dp))
