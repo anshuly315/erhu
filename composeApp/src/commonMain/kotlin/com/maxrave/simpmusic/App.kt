@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.maxrave.simpmusic.ui.component.rememberBarScrollConnection
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
@@ -507,9 +509,12 @@ fun App(
             }
         }
     }
-    var isScrolledToTop by rememberSaveable {
-        mutableStateOf(false)
-    }
+    // Every page's vertical scroll folds the phone bar into a circle with the mini player beside
+    // it (Zenith's floating bar); scrolling back up, or reaching the top, opens it again.
+    val barScroll = rememberBarScrollConnection()
+    val isScrolledToTop = !barScroll.isFolded
+    // A new page starts with the bar open.
+    LaunchedEffect(navBackStackEntry?.destination?.route) { barScroll.expand() }
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
 
@@ -779,7 +784,8 @@ fun App(
                                                 } else {
                                                     Modifier
                                                 },
-                                            ).hazeSource(hazeState),
+                                            ).nestedScroll(barScroll)
+                                            .hazeSource(hazeState),
                                     ) {
                                         CompositionLocalProvider(
                                             LocalAppDialogOpen provides appDialogOpen,
@@ -798,8 +804,8 @@ fun App(
                                                 showNowPlayingSheet = {
                                                     isShowNowPlaylistScreen = true
                                                 },
-                                                onScrolling = {
-                                                    isScrolledToTop = it
+                                                onScrolling = { onTop ->
+                                                    if (onTop) barScroll.expand() else barScroll.fold()
                                                 },
                                             )
                                         }

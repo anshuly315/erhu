@@ -1,6 +1,13 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.constraintlayout.compose.ChainStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -36,7 +43,6 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.ConstraintSet
 import androidx.constraintlayout.compose.Dimension
@@ -64,7 +70,9 @@ import kotlin.reflect.KClass
 private const val TAG = "LiquidGlassAppBottomNavigationBar"
 
 // How long the bar takes to morph between the tab bar and the collapsed pill.
-private const val BAR_MORPH_MS = 300
+// Zenith's LiquidBounds spring for the fold/open morph.
+private const val BAR_SPRING_DAMPING = 0.62f
+private const val BAR_SPRING_STIFFNESS = 320f
 private val BarEdgePadding = 16.dp
 private val SearchGap = 12.dp
 private val SearchSize = 56.dp
@@ -180,6 +188,21 @@ actual fun LiquidGlassAppBottomNavigationBar(
             decoupledConstraints(isShowMiniPlayer, isExpanded, miniPlayerPadding, miniPlayerGap)
         }
 
+    // Zenith's rubber pull: as the bar folds, the mini player is tugged up and springs back down into
+    // the gap between the circles; as it opens, it is tugged down a little first. Read only in
+    // graphicsLayer, so the animation recomposes nothing.
+    val pull = remember { Animatable(0f) }
+    val pullPx = with(LocalDensity.current) { PULL_LIFT.toPx() }
+    var pullPrimed by remember { mutableStateOf(false) }
+    LaunchedEffect(isExpanded) {
+        if (!pullPrimed) {
+            pullPrimed = true
+            return@LaunchedEffect
+        }
+        pull.animateTo(if (isExpanded) -0.7f else 1f, tween(PULL_IN_MS, easing = FastOutSlowInEasing))
+        pull.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 210f))
+    }
+
     LaunchedEffect(isScrolledToTop) {
         Logger.d(TAG, "isScrolledToTop: $isScrolledToTop")
         if (!isInSearchDestination) {
@@ -256,7 +279,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
         ConstraintLayout(
             constraintSet = constraintSet,
             modifier = Modifier.fillMaxWidth(),
-            animateChangesSpec = tween(BAR_MORPH_MS),
+            // Zenith's liquid spring: overshoots a little and settles, so the glass reads as liquid.
+            animateChangesSpec = spring(dampingRatio = BAR_SPRING_DAMPING, stiffness = BAR_SPRING_STIFFNESS),
         ) {
             /**
              * LTR: HOME -> MIX FOR YOU -> LIBRARY | SEARCH
@@ -267,9 +291,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
              * drifting across and then swapped for the bar.
              */
             Layout(
-                modifier = Modifier.layoutId("toolbar"),
+                modifier = Modifier.layoutId("toolbar").neighbourPull({ pull.value }, -1f),
                 content = {
-                    // Exactly two children, in this order, for the measure policy below.
                     if (liquidGlass) {
                         LiquidGlassTabBar(
                             tabs = barTabs,
@@ -281,27 +304,6 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             onTabSelected = { position -> selectTab(barTabs[position].ordinal) },
                             collapsedContent = collapsedCircle,
                         )
-                        // Search lives in its own circular glass FAB (Apple Music style).
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(SearchSize)
-                                    .drawInteractiveGlass(
-                                        LocalIsDarkTheme.current,
-                                        backdrop,
-                                        // Only the capsule records the shared sample; Search must not overwrite it.
-                                        null,
-                                        { luminance.value },
-                                        CircleShape,
-                                        searchFabInteraction,
-                                    ).combinedClickable(
-                                        onClick = searchSettings.onClick,
-                                        onLongClick = searchSettings.onLongClick,
-                                    ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            SearchSettingsIcon(searchSettings.showSettings)
-                        }
                     } else {
                         FlatTabBar(
                             tabs = barTabs,
@@ -310,23 +312,16 @@ actual fun LiquidGlassAppBottomNavigationBar(
                             onTabSelected = { screen -> selectTab(screen.ordinal) },
                             collapsedContent = collapsedCircle,
                         )
-                        FlatSearchButton(
-                            selected = selectedIndex == BottomNavScreen.Search.ordinal,
-                            searchSettings = searchSettings,
-                        )
                     }
                 },
             ) { measurables, constraints ->
                 val folded = CollapsedBarSize.roundToPx()
                 val capsule = capsuleWidth.roundToPx()
-                val gap = SearchGap.roundToPx()
-                val search = SearchSize.roundToPx()
-                val expanded = capsule + gap + search
                 val width =
                     if (constraints.hasFixedWidth) {
                         constraints.maxWidth
                     } else {
-                        expanded.coerceIn(constraints.minWidth, constraints.maxWidth)
+                        capsule.coerceIn(constraints.minWidth, constraints.maxWidth)
                     }
                 val height =
                     if (constraints.hasFixedHeight) {
@@ -334,20 +329,45 @@ actual fun LiquidGlassAppBottomNavigationBar(
                     } else {
                         BarHeight.roundToPx().coerceIn(constraints.minHeight, constraints.maxHeight)
                     }
-                val progress = ((width - folded).toFloat() / (expanded - folded).coerceAtLeast(1)).coerceIn(0f, 1f)
-                val bar = measurables[0].measure(Constraints.fixed(lerp(folded, capsule, progress), height))
-                val fab = measurables[1].measure(Constraints.fixed(search, search))
-                val fabAlpha = ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f)
-                layout(width, height) {
-                    bar.placeRelative(0, 0)
-                    // Unplaced while hidden, so the folded bar leaves no invisible button behind.
-                    if (fabAlpha > 0f) {
-                        fab.placeRelativeWithLayer(capsule + gap, (height - search) / 2) {
-                            alpha = fabAlpha
-                            scaleX = lerp(0.8f, 1f, fabAlpha)
-                            scaleY = scaleX
-                        }
+                val bar = measurables[0].measure(Constraints.fixed(width.coerceAtLeast(folded), height))
+                layout(width, height) { bar.placeRelative(0, 0) }
+            }
+            // Search keeps its own circle in both shapes: beside the capsule when open, at the far end
+            // with the mini player between it and the folded tab when folded (Zenith's inline bar).
+            Box(
+                modifier =
+                    Modifier
+                        .layoutId("search")
+                        .neighbourPull({ pull.value }, 1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (liquidGlass) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .drawInteractiveGlass(
+                                    LocalIsDarkTheme.current,
+                                    backdrop,
+                                    // Only the capsule records the shared sample; Search must not overwrite it.
+                                    null,
+                                    { luminance.value },
+                                    CircleShape,
+                                    searchFabInteraction,
+                                ).combinedClickable(
+                                    onClick = searchSettings.onClick,
+                                    onLongClick = searchSettings.onLongClick,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SearchSettingsIcon(searchSettings.showSettings)
                     }
+                } else {
+                    FlatSearchButton(
+                        selected = selectedIndex == BottomNavScreen.Search.ordinal,
+                        searchSettings = searchSettings,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 }
             }
             MiniPlayer(
@@ -355,7 +375,8 @@ actual fun LiquidGlassAppBottomNavigationBar(
                     .fillMaxWidth()
                     .padding(horizontal = miniPlayerPadding)
                     .height(56.dp)
-                    .layoutId("miniPlayer"),
+                    .layoutId("miniPlayer")
+                    .rubberStretch(pullPx) { pull.value },
                 backdrop = backdrop,
                 isVisible = isShowMiniPlayer,
                 onClick = {
@@ -378,44 +399,93 @@ private fun decoupledConstraints(
 ): ConstraintSet =
     ConstraintSet {
         val toolbar = createRefFor("toolbar")
-        constrain(toolbar) {
-            bottom.linkTo(parent.bottom)
-            start.linkTo(parent.start, margin = BarEdgePadding)
-            if (!isExpanded) {
-                // A fixed frame, never the content's size: ConstraintLayout re-measures the content
-                // under BOTH constraint sets whenever it recomposes, so a wrapped frame here would
-                // jump mid-animation and drag the mini player along with it.
+        val search = createRefFor("search")
+        val miniPlayer = createRefFor("miniPlayer")
+        if (!isExpanded) {
+            // Folded (Zenith's inline bar): the selected tab as a circle at the start, Search as a
+            // circle at the end, the mini player between them. Fixed frames, never the content's
+            // size: ConstraintLayout re-measures the content under BOTH constraint sets whenever it
+            // recomposes, so a wrapped frame here would jump mid-animation.
+            constrain(toolbar) {
+                bottom.linkTo(parent.bottom)
+                start.linkTo(parent.start, margin = BarEdgePadding)
                 width = Dimension.value(CollapsedBarSize)
                 height = Dimension.value(CollapsedBarSize)
-            } else {
-                // Capsule + gap + search, centred between the edge paddings. The capsule is sized
-                // from the measured budget, so the cluster can no longer outgrow the screen.
-                end.linkTo(parent.end, margin = BarEdgePadding)
-                width = Dimension.wrapContent
-                height = Dimension.value(BarHeight)
             }
-        }
-        val miniPlayer = createRefFor("miniPlayer")
-        constrain(miniPlayer) {
-            if (!isExpanded) {
-                // The card sits [miniPlayerGap] after the circle: its own side padding is pulled
-                // back out of that gap, which a link to toolbar.end could not do.
-                start.linkTo(toolbar.start, margin = CollapsedBarSize + miniPlayerGap - miniPlayerPadding)
-                end.linkTo(parent.end)
+            constrain(search) {
+                end.linkTo(parent.end, margin = BarEdgePadding)
+                top.linkTo(toolbar.top)
+                bottom.linkTo(toolbar.bottom)
+                width = Dimension.value(CollapsedBarSize)
+                height = Dimension.value(CollapsedBarSize)
+            }
+            constrain(miniPlayer) {
+                // The card sits [miniPlayerGap] from each circle: its own side padding is pulled back
+                // out of that gap, which a plain link to the circles' edges could not do.
+                start.linkTo(toolbar.end, margin = miniPlayerGap - miniPlayerPadding)
+                end.linkTo(search.start, margin = miniPlayerGap - miniPlayerPadding)
                 top.linkTo(toolbar.top)
                 bottom.linkTo(toolbar.bottom)
                 width = if (isMiniplayerShow) Dimension.fillToConstraints else Dimension.wrapContent
-            } else {
+                visibility = if (isMiniplayerShow) Visibility.Visible else Visibility.Gone
+            }
+        } else {
+            // Open: capsule + gap + Search, centred as one cluster between the edge paddings. The
+            // capsule is sized from the measured budget, so the cluster cannot outgrow the screen.
+            createHorizontalChain(toolbar, search, chainStyle = ChainStyle.Packed)
+            constrain(toolbar) {
+                bottom.linkTo(parent.bottom)
+                start.linkTo(parent.start, margin = BarEdgePadding)
+                end.linkTo(search.start, margin = SearchGap)
+                width = Dimension.wrapContent
+                height = Dimension.value(BarHeight)
+            }
+            constrain(search) {
+                end.linkTo(parent.end, margin = BarEdgePadding)
+                top.linkTo(toolbar.top)
+                bottom.linkTo(toolbar.bottom)
+                width = Dimension.value(SearchSize)
+                height = Dimension.value(SearchSize)
+            }
+            constrain(miniPlayer) {
                 start.linkTo(parent.start)
                 end.linkTo(parent.end)
                 bottom.linkTo(toolbar.top, margin = miniPlayerGap)
                 width = if (isMiniplayerShow) Dimension.matchParent else Dimension.wrapContent
+                visibility = if (isMiniplayerShow) Visibility.Visible else Visibility.Gone
             }
-            visibility =
-                if (isMiniplayerShow) {
-                    Visibility.Visible
-                } else {
-                    Visibility.Gone
-                }
         }
+    }
+
+private val PULL_LIFT = 28.dp
+private const val PULL_IN_MS = 190
+private val NEIGHBOUR_LIFT = 8.dp
+private val NEIGHBOUR_TUG = 6.dp
+
+/**
+ * Zenith's rubber stretch (RubberStretch.kt, GPL-3.0): 0 = at rest, positive = tugged up and
+ * lengthened, negative = let down and flattened. Layer transforms only, so nothing is clipped.
+ */
+private fun Modifier.rubberStretch(
+    liftPx: Float,
+    stretch: () -> Float,
+): Modifier =
+    graphicsLayer {
+        val p = stretch()
+        transformOrigin = TransformOrigin(0.5f, if (p >= 0f) 1f else 0f)
+        translationY = -liftPx * p
+        scaleY = 1f + 0.12f * kotlin.math.abs(p)
+        scaleX = 1f - 0.05f * kotlin.math.abs(p)
+        clip = false
+    }
+
+/** The circles either side follow the pull a little: lifted with it and drawn towards it. */
+private fun Modifier.neighbourPull(
+    pull: () -> Float,
+    sign: Float,
+): Modifier =
+    graphicsLayer {
+        val p = pull()
+        translationY = -NEIGHBOUR_LIFT.toPx() * p
+        translationX = -sign * NEIGHBOUR_TUG.toPx() * kotlin.math.abs(p)
     }
