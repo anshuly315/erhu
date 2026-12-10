@@ -809,6 +809,38 @@ fun SettingScreen(
                             )
                         },
                     )
+                    // The whole app's look, from the three apps it is built from (see AppLook).
+                    val appLook by remember { sharedViewModel.getAppLook() }
+                        .collectAsStateWithLifecycle(com.maxrave.simpmusic.ui.theme.AppLook.SWAR)
+                    val appLookLabels =
+                        listOf(
+                            com.maxrave.simpmusic.ui.theme.AppLook.SWAR to "Swar · Material You, colour from your theme",
+                            com.maxrave.simpmusic.ui.theme.AppLook.ERHU to "erhu · graphite, monochrome",
+                            com.maxrave.simpmusic.ui.theme.AppLook.ZENITH to "Zenith · Apple Music black, one accent colour",
+                        )
+                    SettingItem(
+                        title = "App look",
+                        subtitle = appLookLabels.firstOrNull { it.first == appLook }?.second ?: "",
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = "App look",
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = appLookLabels.map { (it.first == appLook) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            appLookLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                sharedViewModel.setAppLook(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
                     // The Apple Music treatments ARE the blur — the frosted page behind the player, and
                     // the depth of field on the lyrics — and Modifier.blur is a documented no-op below
                     // Android 12, so on an older device they render as a flat, wrong-looking version of

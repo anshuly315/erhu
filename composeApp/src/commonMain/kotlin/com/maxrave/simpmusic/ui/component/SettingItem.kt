@@ -300,7 +300,7 @@ fun SettingGroup(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clip(SettingGroupShape)
+                            .clip(settingGroupShape())
                             .background(cardColor.copy(alpha = 0.5f))
                             .drawWithContent {
                                 // The first row's hairline would sit on the card's own edge, so that strip is
@@ -330,6 +330,12 @@ private fun settingGroupColor(): Color =
         MaterialTheme.colorScheme.surfaceContainer
     }
 
-private val SettingGroupShape = RoundedCornerShape(20.dp)
+/** 20dp as before; erhu's 16dp cards under its look, a continuous corner under Zenith's. */
+@Composable
+private fun settingGroupShape() =
+    when (com.maxrave.simpmusic.ui.theme.currentAppLook) {
+        com.maxrave.simpmusic.ui.theme.AppLook.ERHU -> RoundedCornerShape(16.dp)
+        else -> com.maxrave.simpmusic.ui.theme.lookCornerShape(20.dp)
+    }
 private val SettingRowPaddingHorizontal = 16.dp
 private val SettingDividerThickness = 0.5.dp

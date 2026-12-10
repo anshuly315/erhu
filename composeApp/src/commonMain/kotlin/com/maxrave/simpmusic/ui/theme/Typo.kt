@@ -17,13 +17,34 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.Font
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.inter_display_bold
+import simpmusic.composeapp.generated.resources.inter_display_medium
+import simpmusic.composeapp.generated.resources.inter_display_regular
+import simpmusic.composeapp.generated.resources.inter_display_semibold
 import simpmusic.composeapp.generated.resources.poppins_medium
 
 @Composable
-fun fontFamily(): FontFamily =
-    FontFamily(
-        Font(Res.font.poppins_medium, FontWeight.Normal, FontStyle.Normal),
-    )
+fun fontFamily(look: AppLook = LocalAppLook.current): FontFamily =
+    when (look) {
+        AppLook.SWAR ->
+            FontFamily(
+                Font(Res.font.poppins_medium, FontWeight.Normal, FontStyle.Normal),
+            )
+        // erhu sets its text in the platform's own font.
+        AppLook.ERHU -> FontFamily.Default
+        // Zenith's SF Pro Display cannot be shipped (Apple's licence), so Inter Display (OFL) stands
+        // in, drawn one weight lighter than asked as Zenith draws SF: Bold draws SemiBold, SemiBold
+        // draws Medium, Medium and Normal draw Regular. A FontWeight names the step in the scale.
+        AppLook.ZENITH ->
+            FontFamily(
+                Font(Res.font.inter_display_regular, FontWeight.W400),
+                Font(Res.font.inter_display_regular, FontWeight.W500),
+                Font(Res.font.inter_display_medium, FontWeight.W600),
+                Font(Res.font.inter_display_semibold, FontWeight.W700),
+                Font(Res.font.inter_display_bold, FontWeight.W800),
+                Font(Res.font.inter_display_bold, FontWeight.W900),
+            )
+    }
 
 /**
  * When true, [typo] keeps the original always-light text colors (pure white titles, #A8A8A8 body)
@@ -36,8 +57,9 @@ val LocalForceDarkText = staticCompositionLocalOf { false }
 fun typo(
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
     forceDark: Boolean = LocalForceDarkText.current,
+    look: AppLook = LocalAppLook.current,
 ): Typography {
-    val fontFamily = fontFamily()
+    val fontFamily = fontFamily(look)
 
     // Titles were pure white, everything else muted gray (#A8A8A8) in the old dark-only palette.
     // forceDark keeps that; otherwise both come from the scheme (theme-aware light/dark).
@@ -160,5 +182,23 @@ fun typo(
                 ),
             // ...
         )
-    return typo
+    return if (look == AppLook.SWAR) typo else typo.withTracking(look)
+}
+
+/** Each style's letter spacing as [look] sets text of its size (see [AppLook.letterSpacing]). */
+private fun Typography.withTracking(look: AppLook): Typography {
+    fun TextStyle.tracked(title: Boolean) = copy(letterSpacing = look.letterSpacing(fontSize.value, title))
+    return copy(
+        titleSmall = titleSmall.tracked(true),
+        titleMedium = titleMedium.tracked(true),
+        titleLarge = titleLarge.tracked(true),
+        bodySmall = bodySmall.tracked(false),
+        bodyMedium = bodyMedium.tracked(false),
+        bodyLarge = bodyLarge.tracked(false),
+        displayLarge = displayLarge.tracked(false),
+        headlineMedium = headlineMedium.tracked(true),
+        headlineLarge = headlineLarge.tracked(true),
+        labelMedium = labelMedium.tracked(true),
+        labelSmall = labelSmall.tracked(true),
+    )
 }

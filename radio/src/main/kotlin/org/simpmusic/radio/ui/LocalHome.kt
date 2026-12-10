@@ -23,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +41,8 @@ import org.simpmusic.radio.local.PlayStats
 import org.simpmusic.radio.local.SmartMix
 import org.simpmusic.radio.local.toAlbums
 import org.simpmusic.radio.local.toArtists
+import org.simpmusic.radio.ui.mixart.MixArtwork
+import org.simpmusic.radio.ui.mixart.MixBanner
 
 /** Where the Local tab is. Pages stack, so Back goes up one level. */
 internal sealed interface LPage {
@@ -63,7 +64,6 @@ private fun fmt(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-private fun hueColor(key: String, v: Float = 0.38f) = Color.hsv((key.hashCode().mod(360)).toFloat(), 0.5f, v)
 
 /** The redesigned Local tab: smart-mix hero, shelves, then Songs / Albums / Artists / Playlists / Favourites pages. */
 @Composable
@@ -190,7 +190,7 @@ internal fun LocalHome(
         LPage.Recent -> SongListPage("Recently played", "${recent.size} songs", recent, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "Recently played")
         is LPage.Mix -> {
             val m = mixes.firstOrNull { it.key == page.key }
-            SongListPage(m?.title ?: "Mix", "${m?.songs?.size ?: 0} songs", m?.songs.orEmpty(), library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, m?.title ?: "Mix")
+            SongListPage(m?.title ?: "Mix", "${m?.songs?.size ?: 0} songs", m?.songs.orEmpty(), library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, m?.title ?: "Mix", mixKey = page.key)
         }
         is LPage.Album -> {
             val a = albums.firstOrNull { it.albumId == page.id }
@@ -315,9 +315,7 @@ private fun PlaylistArt(p: LocalPlaylist, songs: List<LocalSong>, modifier: Modi
     } else if (covers.isNotEmpty()) {
         LocalArt(covers[0], modifier, 14.dp)
     } else {
-        Box(modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(hueColor(p.id, 0.45f), hueColor(p.id + "x", 0.25f)))), Alignment.Center) {
-            Text("♪", color = Ink, fontSize = 32.sp)
-        }
+        MixArtwork(key = "playlist:" + p.id, title = p.name, modifier = modifier.clip(RoundedCornerShape(14.dp)))
     }
 }
 
@@ -330,32 +328,34 @@ private fun NewTile(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** The smart mixes as a swipeable banner. */
+/** The smart mixes as erhu's hero: one large banner of generated art per mix, swiped sideways. */
 @Composable
 private fun MixHero(mixes: List<SmartMix>, onOpen: (SmartMix) -> Unit, onPlay: (SmartMix) -> Unit) {
     val shown = remember(mixes) { mixes.take(6) }
     val state = rememberPagerState { shown.size }
     Column(Modifier.padding(bottom = 18.dp)) {
-        HorizontalPager(state, contentPadding = PaddingValues(horizontal = 20.dp), pageSpacing = 12.dp) { i ->
+        HorizontalPager(state, contentPadding = PaddingValues(horizontal = 20.dp), pageSpacing = 12.dp, key = { shown[it].key }) { i ->
             val m = shown[i]
-            Box(
-                Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(hueColor(m.key, 0.5f), hueColor(m.key + "z", 0.2f))))
-                    .clickable { onOpen(m) },
-            ) {
-                m.songs.firstOrNull()?.let { LocalArt(it, Modifier.align(Alignment.CenterEnd).padding(14.dp).size(148.dp), 16.dp) }
-                Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp).fillMaxWidth(0.52f)) {
-                    Text("MIX", color = Ink.copy(alpha = 0.7f), fontSize = 11.sp, letterSpacing = 2.sp)
-                    Text(m.title, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                    Text("${m.songs.size} songs", color = Ink.copy(alpha = 0.75f), fontSize = 13.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Chip("▶ Play", true) { onPlay(m) }
-                }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Wide on every phone, never towering on a tablet or squashed on a small screen.
+                val height = (maxWidth / 1.75f).coerceIn(168.dp, 240.dp)
+                MixBanner(
+                    key = m.key,
+                    title = m.title,
+                    songCount = m.songs.size,
+                    aspect = maxWidth / height,
+                    onOpen = { onOpen(m) },
+                    onPlay = { onPlay(m) },
+                    modifier = Modifier.fillMaxWidth().height(height),
+                )
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
             repeat(shown.size) { i ->
-                Box(Modifier.padding(3.dp).size(if (i == state.currentPage) 16.dp else 6.dp, 6.dp).clip(CircleShape).background(if (i == state.currentPage) Mint else Muted.copy(alpha = 0.4f)))
+                val active = i == state.currentPage
+                val width by androidx.compose.animation.core.animateDpAsState(if (active) 18.dp else 6.dp, label = "mixDot")
+                val color by androidx.compose.animation.animateColorAsState(if (active) Mint else Ink.copy(alpha = 0.32f), label = "mixDotColor")
+                Box(Modifier.padding(horizontal = 2.dp).size(width, 6.dp).clip(CircleShape).background(color))
             }
         }
     }
@@ -527,11 +527,15 @@ private fun SongListPage(
     queueName: String,
     art: LocalSong? = null,
     emptyText: String = "Nothing here yet.",
+    mixKey: String? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         PageHeader(title, back)
         Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (art != null) { LocalArt(art, Modifier.size(72.dp), 14.dp); Spacer(Modifier.width(14.dp)) }
+            if (mixKey != null) {
+                MixArtwork(key = mixKey, title = title, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)))
+                Spacer(Modifier.width(14.dp))
+            } else if (art != null) { LocalArt(art, Modifier.size(72.dp), 14.dp); Spacer(Modifier.width(14.dp)) }
             Text(subtitle, color = Muted, fontSize = 13.sp)
         }
         if (songs.isEmpty()) {

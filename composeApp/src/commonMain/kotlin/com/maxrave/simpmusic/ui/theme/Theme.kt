@@ -142,6 +142,7 @@ fun AppTheme(
     customThemeColor: Color? = null,
     artworkThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
+    appLook: AppLook = AppLook.SWAR,
     content:
         @Composable()
         () -> Unit,
@@ -161,7 +162,7 @@ fun AppTheme(
         }
     // Light pins the neutrals to a neutral-grey ramp (the seed otherwise tints them warm/cream);
     // dark keeps the generated neutrals as they are.
-    val colorScheme =
+    val generatedScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
                 seedColor = seedColor,
@@ -171,9 +172,9 @@ fun AppTheme(
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
     // once here instead of letting every such subtree build a palette of its own.
-    val forcedDarkScheme =
+    val generatedDarkScheme =
         if (isDark) {
-            colorScheme
+            generatedScheme
         } else {
             rememberDynamicColorScheme(
                 seedColor = seedColor,
@@ -181,11 +182,34 @@ fun AppTheme(
                 style = PaletteStyle.TonalSpot,
             )
         }
+    val isDefaultColor = themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT
+    // Zenith's accent: Apple Music red by default, else the colour the chosen source gives.
+    val zenithAccent =
+        when {
+            isDefaultColor -> ZenithAppleRed
+            wallpaperScheme != null -> wallpaperScheme.primary
+            else -> seedColor
+        }
+    val colorScheme =
+        when {
+            appLook == AppLook.ERHU && isDefaultColor -> erhuColorScheme(isDark)
+            appLook == AppLook.ZENITH -> zenithColorScheme(isDark, zenithAccent)
+            else -> generatedScheme
+        }
+    val forcedDarkScheme =
+        when {
+            isDark -> colorScheme
+            appLook == AppLook.ERHU && isDefaultColor -> erhuColorScheme(true)
+            appLook == AppLook.ZENITH -> zenithColorScheme(true, zenithAccent)
+            else -> generatedDarkScheme
+        }
     SystemBarAppearanceEffect(isDark)
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        shapes = appLook.shapes(),
         content = {
             CompositionLocalProvider(
+                LocalAppLook provides appLook,
                 LocalRippleConfiguration provides SoftRippleConfiguration,
                 LocalContentColor provides colorScheme.onSurfaceVariant,
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
@@ -197,7 +221,7 @@ fun AppTheme(
                 content = content,
             )
         },
-        typography = typo(colorScheme),
+        typography = typo(colorScheme, look = appLook),
     )
 }
 

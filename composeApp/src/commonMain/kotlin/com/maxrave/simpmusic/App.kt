@@ -515,7 +515,9 @@ fun App(
 
     val glassStrength by remember(viewModel) { viewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
     androidx.compose.runtime.SideEffect { com.maxrave.simpmusic.ui.component.GlassTuning.strength = glassStrength }
+    val appLook by remember(viewModel) { viewModel.getAppLook() }.collectAsStateWithLifecycle(com.maxrave.simpmusic.ui.theme.AppLook.SWAR)
     AppTheme(
+        appLook = appLook,
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),

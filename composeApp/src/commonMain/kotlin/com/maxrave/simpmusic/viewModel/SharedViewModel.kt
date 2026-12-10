@@ -2119,6 +2119,16 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.putString(GLASS_STRENGTH_KEY, value.coerceIn(0f, 1f).toString()) }
     }
 
+    /** Settings → User interface → App look (Swar, erhu or Zenith), stored as [AppLook.key]. */
+    fun getAppLook() =
+        dataStoreManager.getString(com.maxrave.simpmusic.ui.theme.AppLook.STORE_KEY).map {
+            com.maxrave.simpmusic.ui.theme.AppLook.fromKey(it)
+        }
+
+    fun setAppLook(look: com.maxrave.simpmusic.ui.theme.AppLook) {
+        viewModelScope.launch { dataStoreManager.putString(com.maxrave.simpmusic.ui.theme.AppLook.STORE_KEY, look.key) }
+    }
+
     fun getCustomThemeColor() = dataStoreManager.customThemeColor
 
     fun getNowPlayingStyle() = dataStoreManager.nowPlayingStyle
