@@ -18,8 +18,8 @@ object Config {
 
     val OFFICIAL_PACKAGE_NAMES =
         setOf(
-            "com.maxrave.simpmusic",
-            "com.maxrave.simpmusic.dev",
+            "io.github.anshuly315.gunjan",
+            "io.github.anshuly315.gunjan.dev",
             "com.spotify.music",
         )
 

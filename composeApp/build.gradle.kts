@@ -35,6 +35,8 @@ plugins {
 // Force it to `always` so `Res` is generated for this app module.
 compose.resources {
     generateResClass = always
+    // Pinned so the Res class keeps one package whatever the root project is called.
+    packageOfResClass = "gunjan.composeapp.generated.resources"
 }
 
 kotlin {
@@ -45,7 +47,7 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     android {
-        namespace = "com.maxrave.simpmusic.composeapp"
+        namespace = "io.github.anshuly315.gunjan.composeapp"
         compileSdk = 37
         minSdk = 26
         withJava()
@@ -832,7 +834,7 @@ val mpvSetupAll by tasks.registering {
 }
 
 buildkonfig {
-    packageName = "com.maxrave.simpmusic"
+    packageName = "io.github.anshuly315.gunjan"
     exposeObjectWithName = "BuildKonfig"
     defaultConfigs {
         val versionName =
