@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -850,8 +851,12 @@ private fun AlbumPage(
         ).joinToString(" · ")
     }
     var menu by remember { mutableStateOf(false) }
+    // Multi-select (Poweramp's selection mode): null while off, otherwise the picked song ids.
+    var selection by remember(a) { mutableStateOf<Set<Long>?>(null) }
+    androidx.activity.compose.BackHandler(enabled = selection != null) { selection = null }
     GroupMenu(menu, { menu = false }, songs, a.title, library, playlists, { _, _, _ -> }, subtitle = a.artist, artist = a.artist)
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding + if (selection != null) 84.dp else 0.dp)) {
         item {
             // A square header is taller than a phone on its side: cap it there and crop the cover.
             val config = androidx.compose.ui.platform.LocalConfiguration.current
@@ -866,6 +871,10 @@ private fun AlbumPage(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconCircle(LocalIcons.ArrowBack, "Back", back)
                     Spacer(Modifier.weight(1f))
+                    IconCircle(LocalIcons.Check, if (selection == null) "Select songs" else "Stop selecting") {
+                        selection = if (selection == null) emptySet() else null
+                    }
+                    Spacer(Modifier.width(10.dp))
                     IconCircle(LocalIcons.MoreHoriz, "More") { menu = true }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -899,7 +908,105 @@ private fun AlbumPage(
                 }
             }
         }
-        itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> AlbumTrackRow(i, s, songs, s.id in favIds, library, favIds, playlists) { actions.play(songs, i, a.title) } }
+        itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
+            val picked = selection
+            AlbumTrackRow(
+                i, s, songs, s.id in favIds, library, favIds, playlists,
+                checked = picked?.contains(s.id),
+                onToggle = { selection = (picked ?: emptySet()).let { if (s.id in it) it - s.id else it + s.id } },
+            ) { actions.play(songs, i, a.title) }
+        }
+    }
+    selection?.let { picked ->
+        SelectionBar(
+            picked = songs.filter { it.id in picked },
+            total = songs.size,
+            library = library,
+            favIds = favIds,
+            playlists = playlists,
+            name = a.title,
+            bottomPadding = bottomPadding,
+            onSelectAll = { selection = if (picked.size == songs.size) emptySet() else songs.map { it.id }.toSet() },
+            onDone = { selection = null },
+        )
+    }
+    }
+}
+
+/**
+ * The action bar of selection mode: how many songs are picked, select all, and what to do with
+ * them. Every action ends selection mode except select-all, the way Poweramp's does.
+ */
+@Composable
+private fun BoxScope.SelectionBar(
+    picked: List<LocalSong>,
+    total: Int,
+    library: LocalLibrary,
+    favIds: Set<Long>,
+    playlists: List<LocalPlaylist>,
+    name: String,
+    bottomPadding: Dp,
+    onSelectAll: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val actions = LocalActionsLocal.current ?: return
+    val context = LocalContext.current
+    var adding by remember { mutableStateOf(false) }
+    if (adding) AddToPlaylistDialog(picked.map { it.id }, library, playlists) { adding = false; onDone() }
+    val enabled = picked.isNotEmpty()
+    Column(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = bottomPadding + 8.dp, start = 12.dp, end = 12.dp)
+            .fillMaxWidth()
+            .glass(RoundedCornerShape(26.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (picked.isEmpty()) "Tap songs to select" else "${songsLabel(picked.size)} selected",
+                color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+            )
+            Text(
+                if (picked.size == total) "Clear" else "Select all",
+                color = Ink, fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onSelectAll).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+            Text(
+                "Done",
+                color = Muted, fontSize = 13.sp,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onDone).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            SelectionAction(LocalIcons.PlayArrow, "Play", enabled) { actions.play(picked, 0, name); onDone() }
+            SelectionAction(LocalIcons.PlaylistPlay, "Next", enabled) {
+                actions.playNext(picked); android.widget.Toast.makeText(context, "${songsLabel(picked.size)} play next", android.widget.Toast.LENGTH_SHORT).show(); onDone()
+            }
+            SelectionAction(LocalIcons.QueueMusic, "Queue", enabled) {
+                actions.addToQueue(picked); android.widget.Toast.makeText(context, "${songsLabel(picked.size)} added to queue", android.widget.Toast.LENGTH_SHORT).show(); onDone()
+            }
+            SelectionAction(LocalIcons.PlaylistAdd, "Playlist", enabled) { adding = true }
+            val allLiked = enabled && picked.all { it.id in favIds }
+            SelectionAction(if (allLiked) LocalIcons.Favorite else LocalIcons.FavoriteBorder, if (allLiked) "Unlike" else "Like", enabled) {
+                // Like all when any is not liked yet; unlike all only when every one already is.
+                picked.filter { (it.id in favIds) == allLiked }.forEach { library.toggleFavourite(it.id) }
+                onDone()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val tint = if (enabled) Ink else Muted.copy(alpha = 0.5f)
+    Column(
+        Modifier.clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, color = tint, fontSize = 11.sp)
     }
 }
 
@@ -913,15 +1020,38 @@ private fun AlbumTrackRow(
     library: LocalLibrary,
     favIds: Set<Long>,
     playlists: List<LocalPlaylist>,
+    checked: Boolean? = null,
+    onToggle: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val number = (song.track % 1000).takeIf { it > 0 } ?: (index + 1)
     Row(
-        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .background(if (checked == true) Ink.copy(alpha = 0.08f) else Color.Transparent)
+            .combinedClickable(
+                onClick = if (checked != null) onToggle else onClick,
+                onLongClick = if (checked != null) onToggle else ({ menu = true }),
+            ).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("$number", color = Muted, fontSize = 15.sp, modifier = Modifier.width(30.dp))
+        if (checked != null) {
+            Box(Modifier.width(30.dp)) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (checked) Ink else Color.Transparent)
+                        .border(1.5.dp, if (checked) Ink else Muted, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (checked) Icon(LocalIcons.Check, null, tint = Bg, modifier = Modifier.size(16.dp))
+                }
+            }
+        } else {
+            Text("$number", color = Muted, fontSize = 15.sp, modifier = Modifier.width(30.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(song.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(listOf(song.artist, song.formatLabel).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
