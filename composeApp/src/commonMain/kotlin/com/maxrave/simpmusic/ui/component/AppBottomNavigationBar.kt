@@ -50,6 +50,21 @@ import com.maxrave.simpmusic.ui.theme.typo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.maxrave.simpmusic.ui.icon.Search
+import com.maxrave.simpmusic.ui.icon.Settings
+import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 
@@ -155,7 +170,7 @@ fun AppBottomNavigationBar(
         Spacer(Modifier.size(12.dp))
         FlatSearchButton(
             selected = selectedIndex == BottomNavScreen.Search.ordinal,
-            onClick = { selectTab(BottomNavScreen.Search) },
+            searchSettings = rememberSearchSettings(navController) { selectTab(BottomNavScreen.Search) },
         )
     }
 }
@@ -283,39 +298,124 @@ internal fun FlatTabBar(
     }
 }
 
-/** The flat round Search button beside [FlatTabBar], lit while Search is the selected tab. */
+/**
+ * The flat round Search button beside [FlatTabBar], lit while Search is the selected tab. A long
+ * press turns the magnifier into a gear and opens Settings ([rememberSearchSettings]).
+ */
 @Composable
 internal fun FlatSearchButton(
     selected: Boolean,
-    onClick: () -> Unit,
+    searchSettings: SearchSettings,
     modifier: Modifier = Modifier,
 ) {
+    val lit = selected || searchSettings.showSettings
     Box(
         modifier =
             modifier
                 .size(FlatIndicatorHeight)
                 .clip(CircleShape)
                 .background(
-                    if (selected) {
+                    if (lit) {
                         MaterialTheme.colorScheme.surfaceContainerHighest
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
-                ).clickable(onClick = onClick),
+                ).combinedClickable(
+                    onClick = searchSettings.onClick,
+                    onLongClick = searchSettings.onLongClick,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides
-                if (selected) {
+                if (lit) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
         ) {
-            BottomNavScreen.Search.icon()
+            SearchSettingsIcon(searchSettings.showSettings)
         }
     }
 }
+
+/** What the Search button does: a tap searches, a long press opens Settings. */
+@Stable
+internal class SearchSettings(
+    val showSettings: Boolean,
+    val onClick: () -> Unit,
+    val onLongClick: () -> Unit,
+)
+
+/**
+ * Settings has no tab of its own, so the round Search button carries it: a long press turns the
+ * magnifier into a gear and opens Settings, and the button stays a gear while Settings is on
+ * screen. A tap there goes back to searching.
+ */
+@Composable
+internal fun rememberSearchSettings(
+    navController: NavController,
+    onSearch: () -> Unit,
+): SearchSettings {
+    val entry by navController.currentBackStackEntryAsState()
+    val onSettingsPage = entry?.destination?.hierarchy?.any { it.hasRoute(SettingsDestination::class) } == true
+    var turning by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val currentOnSearch by rememberUpdatedState(onSearch)
+    return SearchSettings(
+        showSettings = turning || onSettingsPage,
+        onClick = { currentOnSearch() },
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (!onSettingsPage && !turning) {
+                turning = true
+                scope.launch {
+                    // Long enough to see the gear arrive before the page slides in.
+                    delay(SEARCH_TO_SETTINGS_MS.toLong())
+                    navController.navigate(SettingsDestination) { launchSingleTop = true }
+                    turning = false
+                }
+            }
+        },
+    )
+}
+
+/** The magnifier turning into the gear: a quarter turn with a crossfade. */
+@Composable
+internal fun SearchSettingsIcon(showSettings: Boolean) {
+    val progress by animateFloatAsState(
+        if (showSettings) 1f else 0f,
+        animationSpec = tween(SEARCH_TO_SETTINGS_MS),
+        label = "searchToSettings",
+    )
+    Box(contentAlignment = Alignment.Center) {
+        Icon(
+            SimpIcons.Search,
+            contentDescription = stringResource(Res.string.search),
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = 1f - progress
+                    rotationZ = progress * 90f
+                    scaleX = 1f - progress * 0.4f
+                    scaleY = 1f - progress * 0.4f
+                },
+        )
+        Icon(
+            SimpIcons.Settings,
+            contentDescription = if (showSettings) stringResource(Res.string.settings) else null,
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = progress
+                    rotationZ = (progress - 1f) * 90f
+                    scaleX = 0.6f + progress * 0.4f
+                    scaleY = 0.6f + progress * 0.4f
+                },
+        )
+    }
+}
+
+private const val SEARCH_TO_SETTINGS_MS = 220
 
 // Mirrors the glass tab bar's geometry (TabWidth/BarHeight/BlobHeight/BarInset in
 // LiquidGlassTabBar.android.kt) so the two bars are one form in two materials.

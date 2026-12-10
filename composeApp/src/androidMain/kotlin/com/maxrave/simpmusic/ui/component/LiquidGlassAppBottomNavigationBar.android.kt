@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -209,6 +210,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
         }
     }
 
+    // A tap searches; a long press turns the magnifier into a gear and opens Settings.
+    val searchSettings = rememberSearchSettings(navController) { selectTab(BottomNavScreen.Search.ordinal) }
+
     // The folded bar is one circle holding the selected tab; tapping it opens the bar again.
     val collapsedCircle: @Composable () -> Unit = {
         val selectedScreen = bottomNavScreens.find { it.ordinal == selectedIndex } ?: BottomNavScreen.Home
@@ -290,10 +294,13 @@ actual fun LiquidGlassAppBottomNavigationBar(
                                         { luminance.value },
                                         CircleShape,
                                         searchFabInteraction,
-                                    ).clickable { selectTab(BottomNavScreen.Search.ordinal) },
+                                    ).combinedClickable(
+                                        onClick = searchSettings.onClick,
+                                        onLongClick = searchSettings.onLongClick,
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            BottomNavScreen.Search.icon()
+                            SearchSettingsIcon(searchSettings.showSettings)
                         }
                     } else {
                         FlatTabBar(
@@ -305,7 +312,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                         )
                         FlatSearchButton(
                             selected = selectedIndex == BottomNavScreen.Search.ordinal,
-                            onClick = { selectTab(BottomNavScreen.Search.ordinal) },
+                            searchSettings = searchSettings,
                         )
                     }
                 },
