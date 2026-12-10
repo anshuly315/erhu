@@ -1,5 +1,9 @@
 package io.github.anshuly315.gunjan.ui.component
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import io.github.anshuly315.gunjan.ui.icon.Album
+import io.github.anshuly315.gunjan.ui.icon.SmartDisplay
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavController
@@ -60,8 +64,9 @@ sealed class BottomNavScreen(
         title = Res.string.youtube_music_tab,
         icon = {
             Icon(
-                SimpIcons.Home,
+                SimpIcons.SmartDisplay,
                 contentDescription = null,
+                modifier = Modifier.size(LocalTabIconSize.current),
             )
         },
     )
@@ -126,6 +131,7 @@ sealed class BottomNavScreen(
             Icon(
                 imageVector = SimpIcons.Radio,
                 contentDescription = null,
+                modifier = Modifier.size(LocalTabIconSize.current),
             )
         },
     )
@@ -136,8 +142,9 @@ sealed class BottomNavScreen(
         title = Res.string.local_music,
         icon = {
             Icon(
-                imageVector = SimpIcons.MusicNote,
+                imageVector = SimpIcons.Album,
                 contentDescription = null,
+                modifier = Modifier.size(LocalTabIconSize.current),
             )
         },
     )

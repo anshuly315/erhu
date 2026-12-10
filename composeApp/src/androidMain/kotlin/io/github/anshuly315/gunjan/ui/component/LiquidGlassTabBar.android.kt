@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -336,14 +337,16 @@ private fun LiquidGlassTab(
     width: Dp,
     onClick: () -> Unit,
 ) {
-    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val color = if (selected) tabAccent(screen) else MaterialTheme.colorScheme.onSurface
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
     Column(
         Modifier
             .width(width)
             .fillMaxHeight()
             .clip(CapsuleShape)
             .clickable(
-                interactionSource = null,
+                interactionSource = press,
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,
@@ -351,8 +354,13 @@ private fun LiquidGlassTab(
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        TabIconHighlight(
+            screen = screen,
+            selected = selected,
+            pressed = pressed,
+            restColor = MaterialTheme.colorScheme.onSurface,
+        )
         CompositionLocalProvider(LocalContentColor provides color) {
-            screen.icon()
             Text(
                 text = stringResource(screen.title),
                 style = typo().bodySmall,

@@ -90,7 +90,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
     onOpenNowPlaying: () -> Unit,
     liquidGlass: Boolean,
     reloadDestinationIfNeeded: (KClass<*>) -> Unit,
-) {
+) = CompositionLocalProvider(LocalTabIconSize provides 27.dp) {
     val layer = rememberGraphicsLayer()
     val searchFabInteraction = rememberGlassInteraction()
     // Only the glass reads what is behind it.
@@ -246,13 +246,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
             modifier = Modifier.fillMaxSize().clickable(enabled = !isExpanded) { isExpanded = true },
             contentAlignment = Alignment.Center,
         ) {
-            if (liquidGlass) {
+            // The folded circle is the selected tab, so it wears that tab's own colour.
+            CompositionLocalProvider(LocalContentColor provides tabAccent(selectedScreen)) {
                 selectedScreen.icon()
-            } else {
-                // The flat bar marks its selected tab in primary, and this circle is that tab.
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) {
-                    selectedScreen.icon()
-                }
             }
         }
     }

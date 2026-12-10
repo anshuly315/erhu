@@ -69,6 +69,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
+import androidx.compose.animation.core.Spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.luminance
 
 /**
  * The phone bottom bar with liquid glass OFF: the same floating capsule-and-FAB form as the glass
@@ -265,9 +268,11 @@ internal fun FlatTabBar(
                 Row {
                     tabs.forEachIndexed { position, screen ->
                         val selected = position == activePosition
+                        val tabPress = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        val pressed by tabPress.collectIsPressedAsState()
                         val contentColor =
                             if (selected) {
-                                MaterialTheme.colorScheme.primary
+                                tabAccent(screen)
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
@@ -277,13 +282,16 @@ internal fun FlatTabBar(
                                     .width(tabWidth)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(FlatIndicatorHeight / 2))
-                                    .clickable { onTabSelected(screen) },
+                                    .clickable(interactionSource = tabPress, indication = null) { onTabSelected(screen) },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            CompositionLocalProvider(LocalContentColor provides contentColor) {
-                                screen.icon()
-                            }
+                            TabIconHighlight(
+                                screen = screen,
+                                selected = selected,
+                                pressed = pressed,
+                                restColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                             Text(
                                 stringResource(screen.title),
                                 style = typo().bodySmall,
@@ -616,3 +624,55 @@ private fun Modifier.amoledFloat(
             .shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .border(0.6.dp, Color.White.copy(alpha = 0.10f), shape)
     }
+
+
+/** How big a tab's icon is drawn. The phone bar has only three tabs now, so it draws them larger. */
+val LocalTabIconSize = androidx.compose.runtime.compositionLocalOf { 24.dp }
+
+/** Each source tab's own colour: gold for Local, coral for Radio, rose for YouTube. */
+@Composable
+internal fun tabAccent(screen: BottomNavScreen): Color {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return when (screen) {
+        BottomNavScreen.Local -> if (dark) Color(0xFFF2B84B) else Color(0xFFB7791F)
+        BottomNavScreen.Radio -> if (dark) Color(0xFFFF8A65) else Color(0xFFD9542B)
+        BottomNavScreen.Home -> if (dark) Color(0xFFFF6B8B) else Color(0xFFD6336C)
+        else -> MaterialTheme.colorScheme.primary
+    }
+}
+
+/**
+ * A tab's icon on a small pill of its own colour. The pill shows while the tab is selected or
+ * held, and the icon takes the tab's colour with it, so each source reads as its own place.
+ */
+@Composable
+internal fun TabIconHighlight(
+    screen: BottomNavScreen,
+    selected: Boolean,
+    pressed: Boolean,
+    restColor: Color,
+) {
+    val accent = tabAccent(screen)
+    val lit by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 1f else if (selected) 0.8f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "tabHighlight",
+    )
+    val iconColor = androidx.compose.ui.graphics.lerp(restColor, accent, (lit / 0.8f).coerceAtMost(1f))
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(width = 44.dp, height = 30.dp)
+                .graphicsLayer {
+                    alpha = lit
+                    val grow = 0.7f + 0.3f * lit
+                    scaleX = grow
+                    scaleY = grow
+                }.clip(RoundedCornerShape(15.dp))
+                .background(accent.copy(alpha = 0.22f)),
+        )
+        CompositionLocalProvider(LocalContentColor provides iconColor) {
+            screen.icon()
+        }
+    }
+}
