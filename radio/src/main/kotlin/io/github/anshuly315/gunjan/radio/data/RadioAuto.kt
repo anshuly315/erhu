@@ -17,9 +17,12 @@ object RadioAuto {
         // Saved stations get their stream URLs back at once, so a queue restored after a restart
         // plays from the mini player before the Radio tab was ever opened.
         com.maxrave.domain.data.radio.RadioStreams.registerAll(
-            (store.favourites.value + store.history.value).associate { com.maxrave.domain.data.radio.RadioStreams.idFor(it.uuid) to it.streamUrl },
+            (store.favourites.value + store.history.value + store.presets.value.filterNotNull()).associate { com.maxrave.domain.data.radio.RadioStreams.idFor(it.uuid) to it.streamUrl },
         )
         com.maxrave.domain.data.radio.RadioStreams.registerAll(PodcastUrls.load(context))
+        com.maxrave.domain.data.radio.LocalLyrics.reader = { trackId ->
+            io.github.anshuly315.gunjan.radio.local.LocalTagEditor.lyrics(app, trackId)
+        }
 
         fun RadioStation.item() = RadioItem(uuid, name, subtitle, favicon.takeIf { it.startsWith("http") } ?: FallbackArt.uriFor(app, uuid, tags, language), streamUrl)
         RadioBrowse.provider =

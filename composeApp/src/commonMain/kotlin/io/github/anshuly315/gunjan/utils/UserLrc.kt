@@ -231,3 +231,30 @@ private fun wordTime(ms: Long): String {
 }
 
 private fun Long.pad() = toString().padStart(2, '0')
+
+/**
+ * Lyrics stored inside a phone file (ID3 USLT, Vorbis/FLAC LYRICS, MP4 ©lyr) or in an .lrc beside
+ * it. Timed text becomes synced lyrics; a file that mixes a header or credits into its LRC keeps
+ * only the timed lines; anything with no times at all is shown as plain, unsynced text.
+ */
+fun parseEmbeddedLyrics(text: String): Lyrics? {
+    val clean = text.replace("\r\n", "\n").replace('\r', '\n').trim()
+    if (clean.isBlank()) return null
+    checkUserLrc(clean).lyrics?.let { return it }
+    val timedOnly =
+        clean
+            .lines()
+            .map { it.trim() }
+            .filter { line -> LINE_TIME_LIKE.find(line)?.range?.first == 0 || ID_TAG.matches(line) }
+            .joinToString("\n")
+    if (timedOnly.lines().any { LINE_TIME_LIKE.find(it)?.range?.first == 0 && !ID_TAG.matches(it) }) {
+        checkUserLrc(timedOnly).lyrics?.let { return it }
+    }
+    // Plain lyrics. A file that tried to be LRC but could not be read is not shown with its tags.
+    val plain = clean.lines().filterNot { ID_TAG.matches(it.trim()) }.map { it.replace(LINE_TIME_LIKE, "").trim() }
+    if (plain.all { it.isBlank() }) return null
+    return Lyrics(
+        lines = plain.map { Line(endTimeMs = "0", startTimeMs = "0", syllables = null, words = it.ifBlank { "♫" }) },
+        syncType = "UNSYNCED",
+    )
+}

@@ -84,6 +84,45 @@ object LocalTagEditor {
             }.getOrNull()
         }
 
+    /**
+     * The lyrics this phone file carries: its own lyrics tag first, then an .lrc (or .txt) with
+     * the same name in its folder. The file is read in place when the path is readable, and from a
+     * temporary copy otherwise.
+     */
+    suspend fun lyrics(
+        context: Context,
+        trackId: String,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            val id = mediaIdOf(trackId) ?: return@withContext null
+            val uri = uriOf(id)
+            val path =
+                runCatching {
+                    context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getString(0) else null
+                    }
+                }.getOrNull()
+            val tagged =
+                runCatching {
+                    silence()
+                    val direct = path?.let(::File)?.takeIf { it.canRead() }
+                    val file = direct ?: copyToCache(context, uri, "lyrics")
+                    try {
+                        AudioFileIO.read(file).tag?.getFirst(FieldKey.LYRICS)?.takeIf { it.isNotBlank() }
+                    } finally {
+                        if (direct == null) file.delete()
+                    }
+                }.getOrNull()
+            tagged ?: path?.let { p ->
+                val base = p.substringBeforeLast('.')
+                listOf("$base.lrc", "$base.LRC", "$base.txt")
+                    .map(::File)
+                    .firstOrNull { runCatching { it.isFile && it.canRead() }.getOrDefault(false) }
+                    ?.let { runCatching { it.readText() }.getOrNull() }
+                    ?.takeIf { it.isNotBlank() }
+            }
+        }
+
     private fun silence() {
         java.util.logging.Logger.getLogger("org.jaudiotagger").level = Level.OFF
     }

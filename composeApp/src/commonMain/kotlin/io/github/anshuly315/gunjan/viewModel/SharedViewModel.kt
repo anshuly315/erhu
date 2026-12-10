@@ -1615,6 +1615,20 @@ class SharedViewModel(
                         ?: ""
                 }
             resetLyricsVoteState()
+            // A phone file's own lyrics (tag or .lrc beside it) come first: they belong to exactly
+            // this recording, which no search by name can promise.
+            if (com.maxrave.domain.data.radio.RadioStreams.isPhoneSong(videoId)) {
+                val embedded =
+                    runCatching { com.maxrave.domain.data.radio.LocalLyrics.reader?.invoke(videoId) }
+                        .getOrNull()
+                        ?.let { io.github.anshuly315.gunjan.utils.parseEmbeddedLyrics(it) }
+                if (embedded != null) {
+                    Logger.d(tag, "Lyrics from the file itself for $videoId (${embedded.syncType})")
+                    updateLyrics(videoId, duration, embedded, false, LyricsProvider.OFFLINE)
+                    getAITranslationLyrics(videoId, embedded)
+                    return@launch
+                }
+            }
             val lyricsProvider = dataStoreManager.lyricsProvider.first()
             when (lyricsProvider) {
                 DataStoreManager.SIMPMUSIC -> {
