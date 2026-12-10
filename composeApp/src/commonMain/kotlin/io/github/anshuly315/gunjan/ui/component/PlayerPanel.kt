@@ -168,7 +168,7 @@ class PlayerPanelState internal constructor(
         settle?.cancel()
         closing = false
         held = travel.takeIf { it > 0f } ?: 1f
-        setShown(true)
+        markShown(true)
         settle = scope.launch {
             slide(held, 0f)
             held = Float.NaN
@@ -202,7 +202,7 @@ class PlayerPanelState internal constructor(
             held = travel
             pullStartAt = held
             pullStartNanos = System.nanoTime()
-            setShown(true)
+            markShown(true)
         }
         settle?.cancel()
         held = (held + delta).coerceIn(0f, travel)
@@ -255,7 +255,7 @@ class PlayerPanelState internal constructor(
         if (wanted && !shown) open() else if (!wanted && shown) close()
     }
 
-    private fun setShown(value: Boolean) {
+    private fun markShown(value: Boolean) {
         shown = value
         onShownChange(value)
     }
@@ -266,7 +266,7 @@ class PlayerPanelState internal constructor(
         held = Float.NaN
         playerArtRect = null
         contentRoot = null
-        setShown(false)
+        markShown(false)
     }
 
     private suspend fun slide(from: Float, to: Float, velocity: Float = 0f) {
