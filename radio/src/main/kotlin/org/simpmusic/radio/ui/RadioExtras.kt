@@ -239,6 +239,8 @@ internal fun PodcastsPage(
     var shows by remember { mutableStateOf<Load<List<Podcast>>?>(null) }
     var show by remember { mutableStateOf<Podcast?>(null) }
     var episodes by remember { mutableStateOf<Load<List<PodcastEpisode>>>(Load.Loading) }
+    val (showLevel, setShowLevel) = rememberPrefLevel("podcast_shows", 2)
+    val (episodeLevel, setEpisodeLevel) = rememberPrefLevel("podcast_episodes", 1)
     fun search(term: String) {
         if (term.isBlank()) return
         shows = Load.Loading
@@ -265,35 +267,32 @@ internal fun PodcastsPage(
                 null, Load.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Mint) }
                 is Load.Failed -> Text("Couldn't search (${s.message}).", color = Muted, modifier = Modifier.padding(20.dp))
                 is Load.Ready ->
-                    LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
-                        items(s.value) { pod ->
-                            Row(Modifier.fillMaxWidth().clickable { show = pod }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(pod.artwork, null, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Surface))
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(pod.name, color = Ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(pod.author, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
+                    PinchCollection(
+                        items = s.value,
+                        level = showLevel,
+                        bottomPadding = bottomPadding,
+                        onLevel = setShowLevel,
+                        title = { it.name },
+                        subtitle = { it.author },
+                        art = { pod, m, c -> AsyncImage(pod.artwork, null, m.clip(RoundedCornerShape(c)).background(Surface)) },
+                        onClick = { i -> show = s.value[i] },
+                    )
             }
         } else {
             when (val e = episodes) {
                 Load.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Mint) }
                 is Load.Failed -> Text(e.message, color = Muted, modifier = Modifier.padding(20.dp))
                 is Load.Ready ->
-                    LazyColumn(contentPadding = PaddingValues(bottom = bottomPadding)) {
-                        itemsIndexed(e.value) { i, ep ->
-                            Row(Modifier.fillMaxWidth().clickable { scope.launch { player.playEpisodes(e.value, i, p.name) } }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(ep.title, color = Ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    val mins = ep.durationSeconds?.let { "${it / 60} min" }
-                                    Text(listOfNotNull(ep.published.ifBlank { null }, mins).joinToString(" · "), color = Muted, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
+                    PinchCollection(
+                        items = e.value,
+                        level = episodeLevel,
+                        bottomPadding = bottomPadding,
+                        onLevel = setEpisodeLevel,
+                        title = { it.title },
+                        subtitle = { ep -> listOfNotNull(ep.published.ifBlank { null }, ep.durationSeconds?.let { "${it / 60} min" }).joinToString(" · ") },
+                        art = { _, m, c -> AsyncImage(p.artwork, null, m.clip(RoundedCornerShape(c)).background(Surface)) },
+                        onClick = { i -> scope.launch { player.playEpisodes(e.value, i, p.name) } },
+                    )
             }
         }
     }

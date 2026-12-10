@@ -18,6 +18,7 @@ import com.maxrave.domain.extension.now
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.data.radio.RadioStreams
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.toListName
 import com.maxrave.domain.utils.toPlainLrcString
@@ -703,6 +704,13 @@ internal class LyricsCanvasRepositoryImpl(
 
     override fun getSimpMusicLyrics(videoId: String): Flow<Resource<Lyrics>> =
         flow {
+            // Gunjan: phone files, podcast episodes and stations are queued as "radio:…" ids.
+            // SimpMusic Lyrics is keyed by YouTube video id, so asking it about one of those only
+            // earns a 403 page; skip it so the next provider (searched by title) is tried.
+            if (RadioStreams.isRadio(videoId)) {
+                emit(Resource.Error<Lyrics>("Not a YouTube track"))
+                return@flow
+            }
             simpMusicLyrics
                 .getLyrics(videoId)
                 .onSuccess { lyrics ->
@@ -742,6 +750,10 @@ internal class LyricsCanvasRepositoryImpl(
         language: String,
     ): Flow<Resource<Lyrics>> =
         flow {
+            if (RadioStreams.isRadio(videoId)) {
+                emit(Resource.Error<Lyrics>("Not a YouTube track"))
+                return@flow
+            }
             simpMusicLyrics
                 .getTranslatedLyrics(videoId, language)
                 .onSuccess { lyrics ->
@@ -804,6 +816,12 @@ internal class LyricsCanvasRepositoryImpl(
         lyrics: Lyrics,
     ): Flow<Resource<String>> =
         flow {
+            // Never contribute lyrics under a phone-file or station id: the shared database is
+            // keyed by YouTube video id.
+            if (RadioStreams.isRadio(track.videoId)) {
+                emit(Resource.Error<String>("Not a YouTube track"))
+                return@flow
+            }
             if (lyrics.lines.isNullOrEmpty()) {
                 emit(
                     Resource.Error<String>("Lyrics are empty"),
@@ -856,6 +874,10 @@ internal class LyricsCanvasRepositoryImpl(
         language: String,
     ): Flow<Resource<String>> =
         flow {
+            if (RadioStreams.isRadio(track.videoId)) {
+                emit(Resource.Error<String>("Not a YouTube track"))
+                return@flow
+            }
             val syncedLyrics = translatedLyrics.toSyncedLrcString()
             if (translatedLyrics.lines.isNullOrEmpty() || syncedLyrics == null || language.length != 2) {
                 emit(

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.simpmusic.radio.local.LocalAlbum
 import org.simpmusic.radio.local.LocalArtist
+import org.simpmusic.radio.local.splitArtists
 import org.simpmusic.radio.local.LocalLibrary
 import org.simpmusic.radio.local.LocalPlayer
 import org.simpmusic.radio.local.LocalPlaylist
@@ -131,7 +132,7 @@ internal fun LocalHome(
             addToQueue = { songs -> scope.launch { player.addToQueue(songs) } },
             playOnRepeat = { songs, name -> scope.launch { player.playOnRepeat(songs, name) } },
             openAlbum = { go(LPage.Album(it)) },
-            openArtist = { go(LPage.Artist(it)) },
+            openArtist = { go(LPage.Artist(splitArtists(it).first())) },
             openFolder = { go(LPage.Folder(it)) },
             hideFolder = { f -> if (stack.lastOrNull() == LPage.Folder(f)) stack.removeAt(stack.lastIndex); onHideFolder(f) },
             rescanFolder = onRescanFolder,
@@ -151,12 +152,18 @@ internal fun LocalHome(
     fun setArtistLevel(l: Int) { artistLevel.intValue = l; viewPrefs.edit().putInt("level_artists", l).apply() }
     val playlistLevel = remember { mutableIntStateOf(viewPrefs.getInt("level_playlists", 4).coerceIn(0, LEVEL_MAX)) }
     fun setPlaylistLevel(l: Int) { playlistLevel.intValue = l; viewPrefs.edit().putInt("level_playlists", l).apply() }
+    val folderLevel = remember { mutableIntStateOf(viewPrefs.getInt("level_folders", 2).coerceIn(0, LEVEL_MAX)) }
+    fun setFolderLevel(l: Int) { folderLevel.intValue = l; viewPrefs.edit().putInt("level_folders", l).apply() }
+    val genreLevel = remember { mutableIntStateOf(viewPrefs.getInt("level_genres", 2).coerceIn(0, LEVEL_MAX)) }
+    fun setGenreLevel(l: Int) { genreLevel.intValue = l; viewPrefs.edit().putInt("level_genres", l).apply() }
 
     ProvideLocalDeleter(library, { ids -> player.removeFromQueue(ids); onDeleted(ids) }) {
     CompositionLocalProvider(LocalActionsLocal provides actions) {
     when (page) {
         LPage.Home -> {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+            // Pinching anywhere on Local home switches the Tracks section's view (same level as the
+            // Songs page); the shelves above keep their own layout.
+            LazyColumn(Modifier.fillMaxSize().pinchLevel(level, ::setLevel), contentPadding = PaddingValues(bottom = bottomPadding)) {
                 item {
                     PageHeader("Local", null) { sortMenu() }
                     Box(Modifier.padding(horizontal = 20.dp)) { SearchBox(query, { query = it }, "Search songs, albums, artists") {} }
@@ -165,7 +172,7 @@ internal fun LocalHome(
                 if (query.isNotBlank()) {
                     val q = query.trim().lowercase()
                     val hits = all.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) }
-                    item { Heading("${hits.size} songs") }
+                    item { Heading("${songsLabel(hits.size)}") }
                     itemsIndexed(hits) { i, s -> SongRow(s, library, favIds, playlists, hits, onClick = { play(hits, i, "Search") }) }
                     return@LazyColumn
                 }
@@ -201,14 +208,14 @@ internal fun LocalHome(
                 if (artists.isNotEmpty()) item {
                     Shelf("Artists", { go(LPage.Artists) }) {
                         items(artists.take(15), key = { it.name }) { a ->
-                            Tile({ LocalArt(a.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), 70.dp) }, a.name, "${a.songs.size} songs", { o, c -> GroupMenu(o, c, a.songs, a.name, library, playlists, ::play) }, onClick = { go(LPage.Artist(a.name)) })
+                            Tile({ LocalArt(a.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), 70.dp) }, a.name, "${songsLabel(a.songs.size)}", { o, c -> GroupMenu(o, c, a.songs, a.name, library, playlists, ::play) }, onClick = { go(LPage.Artist(a.name)) })
                         }
                     }
                 }
                 if (folders.isNotEmpty()) item {
                     Shelf("Folders", { go(LPage.Folders) }) {
                         items(folders.sortedByDescending { it.songs.size }.take(15), key = { it.path }) { f ->
-                            Tile({ LocalArt(f.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, f.name, "${f.songs.size} songs", { o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) }, onClick = { go(LPage.Folder(f.path)) })
+                            Tile({ LocalArt(f.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, f.name, "${songsLabel(f.songs.size)}", { o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) }, onClick = { go(LPage.Folder(f.path)) })
                         }
                     }
                 }
@@ -231,27 +238,36 @@ internal fun LocalHome(
                     Heading("Tracks")
                     TrackActions(sorted, "My music", ::play)
                 }
-                itemsIndexed(sorted) { i, s -> SongRow(s, library, favIds, playlists, sorted, onClick = { play(sorted, i, "My music") }) }
+                pinchItems(
+                    items = sorted,
+                    level = level.intValue,
+                    title = { it.title },
+                    subtitle = { it.artist + if (it.album.isNotBlank()) " · ${it.album}" else "" },
+                    art = { s, m, c -> LocalArt(s, m, c) },
+                    trailing = { s -> if (s.id in favIds) Text("♥", color = Color(0xFFFF8FB1), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp)) },
+                    menu = { s, open, close -> SongMenu(s, open, close, library, favIds, playlists, sorted) },
+                    onClick = { i -> play(sorted, i, "My music") },
+                )
             }
         }
         LPage.Songs -> {
             val sorted = sorter(all)
-            SongListPage("Songs", "${all.size} songs", sorted, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "My music")
+            SongListPage("Songs", "${songsLabel(all.size)}", sorted, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "My music")
         }
-        LPage.Favourites -> SongListPage("Favourites", "${favourites.size} songs", favourites, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "Favourites", emptyText = "Tap ♡ on a song to keep it here.")
-        LPage.Recent -> SongListPage("Recently played", "${recent.size} songs", recent, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "Recently played")
+        LPage.Favourites -> SongListPage("Favourites", "${songsLabel(favourites.size)}", favourites, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "Favourites", emptyText = "Tap ♡ on a song to keep it here.")
+        LPage.Recent -> SongListPage("Recently played", "${songsLabel(recent.size)}", recent, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, "Recently played")
         is LPage.Mix -> {
             val m = mixes.firstOrNull { it.key == page.key }
-            SongListPage(m?.title ?: "Mix", "${m?.songs?.size ?: 0} songs", m?.songs.orEmpty(), library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, m?.title ?: "Mix", mixKey = page.key)
+            SongListPage(m?.title ?: "Mix", "${songsLabel(m?.songs?.size ?: 0)}", m?.songs.orEmpty(), library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, m?.title ?: "Mix", mixKey = page.key)
         }
         is LPage.Album -> {
             val a = albums.firstOrNull { it.albumId == page.id }
             if (a == null) { LaunchedEffect(Unit) { back() } } else AlbumPage(a, library, favIds, playlists, bottomPadding, ::back)
         }
         is LPage.Artist -> {
-            val a = artists.firstOrNull { it.name == page.name }
+            val a = artists.firstOrNull { it.name.equals(page.name, ignoreCase = true) }
             SongListPage(
-                a?.name ?: "Artist", "${a?.songs?.size ?: 0} songs · ${a?.albums ?: 0} albums", a?.songs.orEmpty().sortedBy { it.title.lowercase() }, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, a?.name ?: "Artist",
+                a?.name ?: "Artist", "${songsLabel(a?.songs?.size ?: 0)} · ${albumsLabel(a?.albums ?: 0)}", a?.songs.orEmpty().sortedBy { it.title.lowercase() }, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, a?.name ?: "Artist",
                 art = a?.songs?.firstOrNull(),
                 menu = if (a != null) { o, c -> GroupMenu(o, c, a.songs, a.name, library, playlists, ::play) } else null,
             )
@@ -276,7 +292,7 @@ internal fun LocalHome(
             PageHeader("Artists", ::back)
             PinchCollection(
                 items = artists, level = artistLevel, bottomPadding = bottomPadding, onLevel = ::setArtistLevel,
-                title = { it.name }, subtitle = { "${it.songs.size} songs · ${it.albums} albums" },
+                title = { it.name }, subtitle = { "${songsLabel(it.songs.size)} · ${albumsLabel(it.albums)}" },
                 art = { a, m, c -> LocalArt(a.songs.first(), m, c) },
                 menu = { a, o, c -> GroupMenu(o, c, a.songs, a.name, library, playlists, ::play) },
                 onClick = { go(LPage.Artist(artists[it].name)) },
@@ -291,7 +307,7 @@ internal fun LocalHome(
                 }
                 PinchCollection(
                     items = playlists, level = playlistLevel, bottomPadding = bottomPadding, onLevel = ::setPlaylistLevel,
-                    title = { it.name }, subtitle = { "${it.songIds.size} songs" },
+                    title = { it.name }, subtitle = { "${songsLabel(it.songIds.size)}" },
                     art = { p, m, _ -> PlaylistArt(p, songsOf(p), m) },
                     menu = { p, o, c -> PlaylistMenu(o, c, p, songsOf(p), library, ::play) },
                     onClick = { go(LPage.Playlist(playlists[it].id)) },
@@ -302,15 +318,19 @@ internal fun LocalHome(
             PageHeader("Folders", ::back) {
                 IconCircle(LocalIcons.Settings, "Choose folders", onChooseFolders)
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
-                items(folders, key = { it.path }) { f -> FolderRow(f, library, playlists) { go(LPage.Folder(f.path)) } }
-            }
+            PinchCollection(
+                items = folders, level = folderLevel, bottomPadding = bottomPadding, onLevel = ::setFolderLevel,
+                title = { it.name }, subtitle = { "${songsLabel(it.songs.size)} · /${it.path}" },
+                art = { f, m, c -> LocalArt(f.songs.first(), m, c) },
+                menu = { f, o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) },
+                onClick = { go(LPage.Folder(folders[it].path)) },
+            )
         }
         is LPage.Folder -> {
             val f = folders.firstOrNull { it.path == page.path }
             if (f == null) { LaunchedEffect(Unit) { back() } } else {
                 SongListPage(
-                    f.name, "/" + f.path + " · ${f.songs.size} songs", f.songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, f.name,
+                    f.name, "/" + f.path + " · ${songsLabel(f.songs.size)}", f.songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, f.name,
                     art = f.songs.firstOrNull(),
                     menu = { o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) },
                 )
@@ -319,15 +339,17 @@ internal fun LocalHome(
         LPage.Genres -> Column(Modifier.fillMaxSize()) {
             PageHeader("Genres", ::back)
             if (genres.isEmpty()) Text("None of your files have a genre tag.", color = Muted, modifier = Modifier.padding(20.dp))
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
-                items(genres, key = { it.first }) { (g, songs) ->
-                    GroupRow(songs.first(), g, "${songs.size} songs", onClick = { go(LPage.Genre(g)) }) { o, c -> GroupMenu(o, c, songs, g, library, playlists, ::play) }
-                }
-            }
+            PinchCollection(
+                items = genres, level = genreLevel, bottomPadding = bottomPadding, onLevel = ::setGenreLevel,
+                title = { it.first }, subtitle = { "${songsLabel(it.second.size)}" },
+                art = { g, m, c -> LocalArt(g.second.first(), m, c) },
+                menu = { g, o, c -> GroupMenu(o, c, g.second, g.first, library, playlists, ::play) },
+                onClick = { go(LPage.Genre(genres[it].first)) },
+            )
         }
         is LPage.Genre -> {
             val songs = genres.firstOrNull { it.first == page.name }?.second.orEmpty().sortedBy { it.title.lowercase() }
-            SongListPage(page.name, "${songs.size} songs", songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, page.name, art = songs.firstOrNull())
+            SongListPage(page.name, "${songsLabel(songs.size)}", songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, page.name, art = songs.firstOrNull())
         }
     }
     }
@@ -386,7 +408,7 @@ private fun PlaylistTile(p: LocalPlaylist, songsOf: (LocalPlaylist) -> List<Loca
         PlaylistArt(p, songs, Modifier.fillMaxWidth().aspectRatio(1f))
         Spacer(Modifier.height(6.dp))
         Text(p.name, color = Ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${p.songIds.size} songs", color = Muted, fontSize = 11.sp)
+        Text("${songsLabel(p.songIds.size)}", color = Muted, fontSize = 11.sp)
     }
 }
 
@@ -453,7 +475,7 @@ private fun TrackActions(songs: List<LocalSong>, name: String, play: (List<Local
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Chip("▶ Play all", true) { play(songs, 0, name) }
         Chip("Shuffle", false) { play(songs.shuffled(), 0, name) }
-        Text("${songs.size} songs", color = Muted, fontSize = 13.sp)
+        Text("${songsLabel(songs.size)}", color = Muted, fontSize = 13.sp)
     }
 }
 
@@ -486,7 +508,7 @@ private fun GroupMenu(
     library: LocalLibrary,
     playlists: List<LocalPlaylist>,
     @Suppress("UNUSED_PARAMETER") play: (List<LocalSong>, Int, String) -> Unit,
-    subtitle: String = "${songs.size} songs",
+    subtitle: String = "${songsLabel(songs.size)}",
     folder: String? = null,
     artist: String? = null,
 ) {
@@ -525,7 +547,7 @@ private fun PlaylistMenu(
         }
         DropdownMenuItem(text = { Text("Rename") }, onClick = { close(); renaming = true })
         DropdownMenuItem(text = { Text("Delete playlist") }, onClick = { close(); removing = true })
-        if (songs.isNotEmpty()) DropdownMenuItem(text = { Text("Delete songs from device", color = Color(0xFFFF6B6B)) }, onClick = { close(); deleter(songs, "All ${songs.size} songs in \"${p.name}\"") })
+        if (songs.isNotEmpty()) DropdownMenuItem(text = { Text("Delete songs from device", color = Color(0xFFFF6B6B)) }, onClick = { close(); deleter(songs, "All ${songsLabel(songs.size)} in \"${p.name}\"") })
     }
 }
 
@@ -670,7 +692,7 @@ private fun PlaylistPage(
         Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             PlaylistArt(p, songs, Modifier.size(72.dp))
             Spacer(Modifier.width(14.dp))
-            Text("${songs.size} songs", color = Muted, fontSize = 13.sp)
+            Text("${songsLabel(songs.size)}", color = Muted, fontSize = 13.sp)
         }
         if (songs.isEmpty()) {
             Text("Add songs from any song's ⋮ menu → Add to playlist.", color = Muted, modifier = Modifier.padding(20.dp))
@@ -758,7 +780,7 @@ private fun GroupRow(
 
 @Composable
 private fun FolderRow(f: LocalFolderGroup, library: LocalLibrary, playlists: List<LocalPlaylist>, onClick: () -> Unit) {
-    GroupRow(f.songs.first(), f.name, "${f.songs.size} songs · ${f.albums} albums · /${f.path}", onClick) { o, c ->
+    GroupRow(f.songs.first(), f.name, "${songsLabel(f.songs.size)} · ${albumsLabel(f.albums)} · /${f.path}", onClick) { o, c ->
         GroupMenu(o, c, f.songs, f.name, library, playlists, { _, _, _ -> }, subtitle = "/" + f.path, folder = f.path)
     }
 }

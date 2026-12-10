@@ -415,6 +415,8 @@ private fun FacetPage(
 ) {
     var state by remember { mutableStateOf<Load<List<RadioFacet>>>(Load.Loading) }
     var filter by remember { mutableStateOf("") }
+    // Countries read well as a list with their flag code, genres as a grid of their pictures.
+    val (facetLevel, setFacetLevel) = rememberPrefLevel("facet_$kind", if (kind == "country") 2 else 4)
     LaunchedEffect(kind) {
         state = runCatching {
             Load.Ready(
@@ -432,34 +434,30 @@ private fun FacetPage(
         when (val s = state) {
             Load.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Mint) }
             is Load.Failed -> Text("Couldn't load the list (${s.message}).", color = Muted, modifier = Modifier.padding(20.dp))
-            is Load.Ready ->
-                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                    items(s.value.filter { it.name.contains(filter, true) }) { f ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable {
-                                open(
-                                    Page.Stations(f.name) {
-                                        when (kind) {
-                                            "country" -> api.byCountry(f.code)
-                                            "language" -> api.byLanguage(f.code)
-                                            else -> api.byTag(f.code)
-                                        }
-                                    },
-                                )
-                            }.padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (kind == "country") {
-                                Box(Modifier.size(36.dp).glass(CircleShape), Alignment.Center) {
-                                    Text(f.code.take(2).uppercase(), color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            is Load.Ready -> {
+                val list = s.value.filter { it.name.contains(filter, true) }
+                PinchCollection(
+                    items = list,
+                    level = facetLevel,
+                    bottomPadding = bottomPadding,
+                    onLevel = setFacetLevel,
+                    title = { it.name.replaceFirstChar { c -> c.uppercase() } },
+                    subtitle = { if (it.count == 1) "1 station" else "${it.count} stations" },
+                    art = { f, m, c -> FacetArt(f.name, f.code, kind, m, c) },
+                    onClick = { i ->
+                        val f = list[i]
+                        open(
+                            Page.Stations(f.name) {
+                                when (kind) {
+                                    "country" -> api.byCountry(f.code)
+                                    "language" -> api.byLanguage(f.code)
+                                    else -> api.byTag(f.code)
                                 }
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(f.name.replaceFirstChar { it.uppercase() }, color = Ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            Text("${f.count}", color = Muted, fontSize = 13.sp)
-                        }
-                    }
-                }
+                            },
+                        )
+                    },
+                )
+            }
         }
     }
 }

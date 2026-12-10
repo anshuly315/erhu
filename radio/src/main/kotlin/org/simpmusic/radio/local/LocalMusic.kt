@@ -118,7 +118,7 @@ object LocalMusic {
                     val iPath = c.getColumnIndex(if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA)
                     while (c.moveToNext()) {
                         val id = c.getLong(iId)
-                        val artist = c.getString(iArtist)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Unknown artist"
+                        val artist = c.getString(iArtist)?.trim()?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Unknown artist"
                         out +=
                             LocalSong(
                                 id = id,

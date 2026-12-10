@@ -106,8 +106,28 @@ fun List<LocalSong>.toAlbums(): List<LocalAlbum> =
         LocalAlbum(id, s.first().album.ifBlank { "Unknown album" }, if (artists.size == 1) artists[0] else "Various artists", sorted)
     }.sortedBy { it.title.lowercase() }
 
+/**
+ * The people in an artist tag. Files often join several in one tag ("Neha Bhasin,Vishal Dadlani",
+ * "A; B", "A feat. B"), so each gets their own artist page and a song shows up under every one of
+ * them. "&" and "/" are left alone: "Simon & Garfunkel" and "AC/DC" are one act.
+ */
+fun splitArtists(tag: String): List<String> =
+    tag.split(ARTIST_SEPARATORS)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase() }
+        .ifEmpty { listOf(tag.trim().ifEmpty { "Unknown artist" }) }
+
+private val ARTIST_SEPARATORS = Regex("""\s*[,;，、]\s*|\s+(?:feat\.?|ft\.?|featuring)\s+""", RegexOption.IGNORE_CASE)
+
 fun List<LocalSong>.toArtists(): List<LocalArtist> =
-    groupBy { it.artist }.map { (n, s) -> LocalArtist(n, s, s.map { it.albumId }.distinct().size) }.sortedBy { it.name.lowercase() }
+    flatMap { song -> splitArtists(song.artist).map { it to song } }
+        .groupBy({ it.first.lowercase() }, { it })
+        .map { (_, pairs) ->
+            val s = pairs.map { it.second }.distinctBy { it.id }
+            LocalArtist(pairs.first().first, s, s.map { it.albumId }.distinct().size)
+        }
+        .sortedBy { it.name.lowercase() }
 
 /** Album running order: disc and track number when the files carry them, then title. */
 fun List<LocalSong>.albumOrder(): List<LocalSong> =

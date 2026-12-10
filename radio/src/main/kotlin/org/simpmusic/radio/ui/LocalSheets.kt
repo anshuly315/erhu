@@ -90,6 +90,12 @@ private val Danger = Color(0xFFFF6B6B)
 private val Heart = Color(0xFFFF8FB1)
 
 /** The last part of a folder path, "Other" for files MediaStore gave no folder. */
+/** "1 song", "12 songs". */
+internal fun songsLabel(n: Int): String = if (n == 1) "1 song" else "$n songs"
+
+/** "1 album", "3 albums". */
+internal fun albumsLabel(n: Int): String = if (n == 1) "1 album" else "$n albums"
+
 internal fun folderName(folder: String) = folder.substringAfterLast('/').ifBlank { "Other" }
 
 /**
@@ -174,10 +180,10 @@ internal fun GroupSheet(
         QuickRow(
             QuickAction(LocalIcons.PlayArrow, "Play") { run { actions.play(songs, 0, title) } },
             QuickAction(LocalIcons.Shuffle, "Shuffle") { run { actions.play(songs.shuffled(), 0, title) } },
-            QuickAction(LocalIcons.QueueMusic, "Add to queue") { run { actions.addToQueue(songs); toast(context, "Added ${songs.size} songs to queue") } },
+            QuickAction(LocalIcons.QueueMusic, "Add to queue") { run { actions.addToQueue(songs); toast(context, "Added ${songsLabel(songs.size)} to queue") } },
             QuickAction(LocalIcons.PlaylistAdd, "Playlist") { run(onAddToPlaylist) },
         )
-        SheetRow(LocalIcons.PlaylistPlay, "Play next") { run { actions.playNext(songs); toast(context, "${songs.size} songs play next") } }
+        SheetRow(LocalIcons.PlaylistPlay, "Play next") { run { actions.playNext(songs); toast(context, "${songsLabel(songs.size)} play next") } }
         if (artist != null) SheetRow(LocalIcons.Person, "Go to artist", artist) { run { actions.openArtist(artist) } }
         if (folder != null) {
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Ink.copy(alpha = 0.08f))
@@ -188,7 +194,7 @@ internal fun GroupSheet(
             SheetRow(LocalIcons.Settings, "Choose which folders Local shows…") { run(actions.chooseFolders) }
         } else {
             SheetRow(LocalIcons.Delete, "Delete from device", color = Danger) {
-                run { deleter(songs, "All ${songs.size} songs in \"$title\"") }
+                run { deleter(songs, "All ${songsLabel(songs.size)} in \"$title\"") }
             }
         }
     }

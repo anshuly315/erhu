@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -74,6 +75,42 @@ internal fun shareStation(
 
 internal const val LEVEL_MAX = 5
 
+/** A pinch level of its own for one kind of list, kept across restarts. */
+@Composable
+internal fun rememberPrefLevel(key: String, default: Int): Pair<androidx.compose.runtime.MutableIntState, (Int) -> Unit> {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("radio_view_levels", Context.MODE_PRIVATE) }
+    val state = remember(key) { mutableIntStateOf(prefs.getInt(key, default).coerceIn(0, LEVEL_MAX)) }
+    val set: (Int) -> Unit = remember(key) { { l -> state.intValue = l; prefs.edit().putInt(key, l).apply() } }
+    return state to set
+}
+
+/** Artwork for a genre, language or country list entry: the bundled genre picture, with the country code on it. */
+@Composable
+internal fun FacetArt(name: String, code: String, kind: String, modifier: Modifier, corner: Dp) {
+    val context = LocalContext.current
+    val res = remember(name, kind) {
+        when (kind) {
+            "language" -> org.simpmusic.radio.data.FallbackArt.resFor(context, name, language = name)
+            else -> org.simpmusic.radio.data.FallbackArt.resFor(context, name, tags = name)
+        }
+    }
+    Box(modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(corner)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2B2F6E), Color(0xFF6A2C7E)))), contentAlignment = Alignment.Center) {
+        if (res != 0) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(res), null, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            )
+        }
+        if (kind == "country") {
+            Text(
+                code.take(2).uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                modifier = Modifier.background(Color(0x66000000), CircleShape).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
 /** Remembers the pinch level across pages and restarts. */
 @Composable
 internal fun rememberViewMode(store: RadioStore): androidx.compose.runtime.MutableIntState =
@@ -85,7 +122,77 @@ internal fun rememberViewMode(store: RadioStore): androidx.compose.runtime.Mutab
  * Pinch in for denser, out for larger; every step can repeat within one gesture. The listener
  * watches without consuming, so scrolling and taps still work.
  */
+/**
+ * The pinch gesture on its own, for any scrolling page: pinch in for denser, out for larger, one
+ * level per step, every step can repeat within one gesture. It watches without consuming, so
+ * scrolling and taps still work. No live scaling: the layout simply switches.
+ */
+internal fun Modifier.pinchLevel(
+    level: androidx.compose.runtime.MutableIntState,
+    onLevel: (Int) -> Unit,
+): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var zoom = 1f
+            do {
+                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                if (ev.changes.size >= 2) {
+                    zoom *= ev.calculateZoom()
+                    if (zoom < 0.8f && level.intValue > 0) { onLevel(level.intValue - 1); zoom = 1f }
+                    else if (zoom > 1.25f && level.intValue < LEVEL_MAX) { onLevel(level.intValue + 1); zoom = 1f }
+                }
+            } while (ev.changes.any { it.pressed })
+        }
+    }
+
+/** One entry of a pinch layout: a row (with or without art) or a grid tile. */
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun <T> PinchCell(
+    i: Int,
+    t: T,
+    l: Int,
+    artSize: Dp?,
+    corner: Dp,
+    sub: Boolean,
+    row: Boolean,
+    title: (T) -> String,
+    subtitle: (T) -> String,
+    art: @Composable (T, Modifier, Dp) -> Unit,
+    trailing: @Composable (T) -> Unit,
+    menu: @Composable (T, Boolean, () -> Unit) -> Unit,
+    onClick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val click = Modifier.combinedClickable(onClick = { onClick(i) }, onLongClick = { open = true })
+    Box(modifier) {
+        if (row) {
+            Row(Modifier.fillMaxWidth().then(click).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (artSize != null) { art(t, Modifier.size(artSize), corner); Spacer(Modifier.width(12.dp)) }
+                Column(Modifier.weight(1f)) {
+                    Text(title(t), color = Ink, fontSize = if (artSize == null) 13.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub) Text(subtitle(t), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                trailing(t)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().then(click)) {
+                art(t, Modifier.fillMaxWidth().aspectRatio(1f), corner)
+                Spacer(Modifier.height(6.dp))
+                Text(title(t), color = Ink, fontSize = if (l == 4) 12.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle(t), color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        menu(t, open) { open = false }
+    }
+}
+
+/**
+ * One collection, six levels of detail, driven by pinching: 0 two text columns, 1 text list,
+ * 2 list with small art, 3 list with large art, 4 grid of three, 5 grid of two with big art.
+ */
 @Composable
 internal fun <T> PinchCollection(
     items: List<T>,
@@ -99,79 +206,83 @@ internal fun <T> PinchCollection(
     menu: @Composable (T, Boolean, () -> Unit) -> Unit = { _, _, _ -> },
     onClick: (Int) -> Unit,
 ) {
-    val lv = level.intValue.coerceIn(0, LEVEL_MAX)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // Pinch changes the level one step at a time. No live scaling: the layout simply switches.
-    var zoom by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    Box(
-        Modifier.fillMaxSize().pointerInput(Unit) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                zoom = 1f
-                do {
-                    val ev = awaitPointerEvent(PointerEventPass.Initial)
-                    if (ev.changes.size >= 2) {
-                        zoom *= ev.calculateZoom()
-                        if (zoom < 0.8f && level.intValue > 0) { onLevel(level.intValue - 1); zoom = 1f }
-                        else if (zoom > 1.25f && level.intValue < LEVEL_MAX) { onLevel(level.intValue + 1); zoom = 1f }
-                    }
-                } while (ev.changes.any { it.pressed })
-            }
-        },
-    ) {
-        run {
-            val l = lv
-            @Composable
-            fun cell(i: Int, t: T, artSize: Dp?, corner: Dp, sub: Boolean, row: Boolean) {
-                var open by remember { mutableStateOf(false) }
-                val click = Modifier.combinedClickable(onClick = { onClick(i) }, onLongClick = { open = true })
-                Box {
-                    if (row) {
-                        Row(Modifier.fillMaxWidth().then(click).padding(horizontal = 16.dp, vertical = if (artSize == null) 6.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (artSize != null) { art(t, Modifier.size(artSize), corner); Spacer(Modifier.width(12.dp)) }
-                            Column(Modifier.weight(1f)) {
-                                Text(title(t), color = Ink, fontSize = if (artSize == null) 13.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (sub) Text(subtitle(t), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            trailing(t)
-                        }
-                    } else {
-                        Column(Modifier.fillMaxWidth().then(click)) {
-                            art(t, Modifier.fillMaxWidth().aspectRatio(1f), corner)
-                            Spacer(Modifier.height(6.dp))
-                            Text(title(t), color = Ink, fontSize = if (l == 4) 12.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(subtitle(t), color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    menu(t, open) { open = false }
+    val l = level.intValue.coerceIn(0, LEVEL_MAX)
+    Box(Modifier.fillMaxSize().pinchLevel(level, onLevel)) {
+        @Composable
+        fun cell(i: Int, t: T, artSize: Dp?, corner: Dp, sub: Boolean, row: Boolean) =
+            PinchCell(i, t, l, artSize, corner, sub, row, title, subtitle, art, trailing, menu, onClick)
+        when (l) {
+            0 ->
+                LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
+                    itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, false, true) }
+                }
+            1 ->
+                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
+                    itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, true, true) }
+                }
+            2 ->
+                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
+                    itemsIndexed(items) { i, t -> cell(i, t, 44.dp, 10.dp, true, true) }
+                }
+            3 ->
+                LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
+                    itemsIndexed(items) { i, t -> cell(i, t, 84.dp, 14.dp, true, true) }
+                }
+            else ->
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (l == 4) 3 else 2),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(items) { i, t -> cell(i, t, null, if (l == 4) 14.dp else 20.dp, true, false) }
+                }
+        }
+    }
+}
+
+/**
+ * The same six levels as [PinchCollection], emitted into a LazyColumn that also holds other
+ * content (Local home's Tracks section under its shelves). Grids become rows of cells, since a
+ * LazyColumn cannot hold a LazyVerticalGrid. Pair it with [pinchLevel] on that LazyColumn.
+ */
+internal fun <T> androidx.compose.foundation.lazy.LazyListScope.pinchItems(
+    items: List<T>,
+    level: Int,
+    title: (T) -> String,
+    subtitle: (T) -> String,
+    art: @Composable (T, Modifier, Dp) -> Unit,
+    trailing: @Composable (T) -> Unit = {},
+    menu: @Composable (T, Boolean, () -> Unit) -> Unit = { _, _, _ -> },
+    onClick: (Int) -> Unit,
+) {
+    val l = level.coerceIn(0, LEVEL_MAX)
+    when (l) {
+        1, 2, 3 ->
+            itemsIndexed(items) { i, t ->
+                when (l) {
+                    1 -> PinchCell(i, t, l, null, 0.dp, true, true, title, subtitle, art, trailing, menu, onClick)
+                    2 -> PinchCell(i, t, l, 44.dp, 10.dp, true, true, title, subtitle, art, trailing, menu, onClick)
+                    else -> PinchCell(i, t, l, 84.dp, 14.dp, true, true, title, subtitle, art, trailing, menu, onClick)
                 }
             }
-            when (l) {
-                0 ->
-                    LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                        itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, false, true) }
+        else -> {
+            val per = when (l) { 0 -> 2; 4 -> 3; else -> 2 }
+            val rows = items.indices.chunked(per)
+            itemsIndexed(rows) { _, idx ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = if (l == 0) 0.dp else 12.dp, vertical = if (l == 0) 0.dp else 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (l == 0) 0.dp else 10.dp),
+                ) {
+                    idx.forEach { i ->
+                        if (l == 0) {
+                            PinchCell(i, items[i], l, null, 0.dp, false, true, title, subtitle, art, trailing, menu, onClick, Modifier.weight(1f))
+                        } else {
+                            PinchCell(i, items[i], l, null, if (l == 4) 14.dp else 20.dp, true, false, title, subtitle, art, trailing, menu, onClick, Modifier.weight(1f))
+                        }
                     }
-                1 ->
-                    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                        itemsIndexed(items) { i, t -> cell(i, t, null, 0.dp, true, true) }
-                    }
-                2 ->
-                    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                        itemsIndexed(items) { i, t -> cell(i, t, 44.dp, 10.dp, true, true) }
-                    }
-                3 ->
-                    LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
-                        itemsIndexed(items) { i, t -> cell(i, t, 84.dp, 14.dp, true, true) }
-                    }
-                else ->
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (l == 4) 3 else 2),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        itemsIndexed(items) { i, t -> cell(i, t, null, if (l == 4) 14.dp else 20.dp, true, false) }
-                    }
+                    repeat(per - idx.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
