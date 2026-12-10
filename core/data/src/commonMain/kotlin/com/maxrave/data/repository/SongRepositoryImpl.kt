@@ -520,6 +520,12 @@ internal class SongRepositoryImpl(
 
     override fun getSongInfo(videoId: String): Flow<SongInfoEntity?> =
         flow {
+            // Stations, phone files and podcast episodes have no YouTube page, and a blank id would ask
+            // YouTube (and returnyoutubedislikeapi.com) about nothing.
+            if (videoId.isBlank() || com.maxrave.domain.data.radio.RadioStreams.isRadio(videoId)) {
+                emit(null)
+                return@flow
+            }
             runCatching {
                 val id =
                     if (videoId.contains(MERGING_DATA_TYPE.VIDEO)) {

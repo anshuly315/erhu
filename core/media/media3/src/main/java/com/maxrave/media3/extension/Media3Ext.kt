@@ -251,13 +251,7 @@ internal fun Cache.isFullyCached(
 private fun Track.toRadioMediaItem(): MediaItem {
     // The registry lives in memory, so a queue restored after a restart has no URL for phone files:
     // a "radio:local-<id>" id is the MediaStore id, which is enough to rebuild the content URI.
-    val url =
-        RadioStreams.urlFor(this.videoId)
-            ?: this.videoId
-                .removePrefix(RadioStreams.PREFIX + "local-")
-                .toLongOrNull()
-                ?.let { "content://media/external/audio/media/$it" }
-            ?: this.videoId
+    val url = RadioStreams.playableUri(this.videoId) ?: this.videoId
     return MediaItem
         .Builder()
         .setMediaId(this.videoId)
