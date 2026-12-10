@@ -1,5 +1,10 @@
 package org.simpmusic.radio.ui
 
+import org.simpmusic.radio.ui.icons.GraphicEq
+import org.simpmusic.radio.ui.icons.Category
+import org.simpmusic.radio.ui.icons.MusicNote
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -178,20 +183,18 @@ internal fun LocalHome(
                 }
                 if (mixes.isNotEmpty()) item { MixHero(mixes, onOpen = { go(LPage.Mix(it.key)) }, onPlay = { play(it.songs, 0, it.title) }) }
                 item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { Chip("Songs", false) { go(LPage.Songs) } }
-                        item { Chip("Albums", false) { go(LPage.Albums) } }
-                        item { Chip("Artists", false) { go(LPage.Artists) } }
-                        item { Chip("Folders", false) { go(LPage.Folders) } }
-                        if (genres.isNotEmpty()) item { Chip("Genres", false) { go(LPage.Genres) } }
-                        item { MoreChip("More", moreChips) { moreChips = !moreChips } }
-                        if (moreChips) {
-                            item { Chip("Playlists", false) { go(LPage.Playlists) } }
-                            item { Chip("♥ Favourites", false) { go(LPage.Favourites) } }
-                            item { Chip("VYBE", false) { onVybe() } }
-                        }
+                    val shortcuts = buildList {
+                        add(Shortcut("Songs", LocalIcons.MusicNote, Color(0xFF6EE7C8)) { go(LPage.Songs) })
+                        add(Shortcut("Albums", LocalIcons.Album, Color(0xFFFFB86B)) { go(LPage.Albums) })
+                        add(Shortcut("Artists", LocalIcons.Person, Color(0xFF8EC5FF)) { go(LPage.Artists) })
+                        add(Shortcut("Folders", LocalIcons.Folder, Color(0xFFF7D774)) { go(LPage.Folders) })
+                        if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Category, Color(0xFFC9A2FF)) { go(LPage.Genres) })
+                        add(Shortcut("Playlists", LocalIcons.QueueMusic, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
+                        add(Shortcut("Favourites", LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
+                        add(Shortcut("VYBE", LocalIcons.GraphicEq, Ink) { onVybe() })
                     }
-                    Spacer(Modifier.height(20.dp))
+                    ShortcutGrid(shortcuts)
+                    Spacer(Modifier.height(16.dp))
                 }
                 item {
                     Shelf("Playlists", { go(LPage.Playlists) }) {
@@ -891,5 +894,36 @@ private fun AlbumTrackRow(
         )
         Icon(LocalIcons.MoreHoriz, "More", tint = Muted, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(10.dp).size(20.dp))
         SongMenu(song, menu, { menu = false }, library, favIds, playlists, album)
+    }
+}
+
+
+/** One entry of Local home's shortcut grid. */
+private data class Shortcut(val label: String, val icon: ImageVector, val tint: Color, val onClick: () -> Unit)
+
+/**
+ * Local home's shortcuts as a compact grid of four columns: a small rounded icon tile with its
+ * label under it, so every section is one tap away without a sideways row or a More chip.
+ */
+@Composable
+private fun ShortcutGrid(items: List<Shortcut>) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { sc ->
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = sc.onClick).padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Wash), contentAlignment = Alignment.Center) {
+                            Icon(sc.icon, contentDescription = null, tint = sc.tint, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(sc.label, color = Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
