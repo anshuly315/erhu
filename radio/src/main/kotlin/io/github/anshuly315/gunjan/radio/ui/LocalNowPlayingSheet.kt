@@ -28,6 +28,9 @@ sealed interface LocalNavTarget {
     data class Artist(val name: String) : LocalNavTarget
 
     data class Folder(val path: String) : LocalNavTarget
+
+    /** The Folders page (every folder). */
+    data object Folders : LocalNavTarget
 }
 
 /**

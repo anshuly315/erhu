@@ -560,6 +560,7 @@ private enum class LocalSort(val label: String) {
     Longest("Longest first"),
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun LocalMusicPage(
     player: LocalPlayer,
@@ -693,7 +694,14 @@ private fun LocalMusicPage(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Folders", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.glass(RoundedCornerShape(50)).clickable { foldersOpen = true }.padding(horizontal = 14.dp, vertical = 8.dp),
+                    // Tap opens the Folders page; a long press opens the folder picker as before.
+                    modifier =
+                        Modifier
+                            .glass(RoundedCornerShape(50))
+                            .combinedClickable(
+                                onClick = { LocalNav.request.value = LocalNavTarget.Folders },
+                                onLongClick = { foldersOpen = true },
+                            ).padding(horizontal = 14.dp, vertical = 8.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Box {

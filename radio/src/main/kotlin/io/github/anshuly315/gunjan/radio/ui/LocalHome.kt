@@ -136,6 +136,7 @@ internal fun LocalHome(
                 is LocalNavTarget.Album -> LPage.Album(target.id)
                 is LocalNavTarget.Artist -> LPage.Artist(target.name)
                 is LocalNavTarget.Folder -> LPage.Folder(target.path)
+                LocalNavTarget.Folders -> LPage.Folders
             },
         )
     }
@@ -208,7 +209,7 @@ internal fun LocalHome(
                         add(Shortcut("Songs", LocalIcons.MusicNote, Color(0xFF6EE7C8)) { go(LPage.Songs) })
                         add(Shortcut("Albums", LocalIcons.Album, Color(0xFFFFB86B)) { go(LPage.Albums) })
                         add(Shortcut("Artists", LocalIcons.Person, Color(0xFF8EC5FF)) { go(LPage.Artists) })
-                        add(Shortcut("Folders", LocalIcons.Folder, Color(0xFFF7D774)) { go(LPage.Folders) })
+                        // Folders lives on the Folders pill at the top (tap: this page, long press: the picker).
                         if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Category, Color(0xFFC9A2FF)) { go(LPage.Genres) })
                         add(Shortcut("Playlists", LocalIcons.QueueMusic, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
                         add(Shortcut("Favourites", LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
