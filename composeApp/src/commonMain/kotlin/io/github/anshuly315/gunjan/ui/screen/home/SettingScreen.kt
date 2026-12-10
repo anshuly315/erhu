@@ -673,8 +673,8 @@ fun SettingScreen(
 
     val settingListState = rememberLazyListState()
     // The toolbar is part of the list and scrolls away with it; a pinned, frosted copy takes over
-    // once the Devices group has gone under it — Playlist's and Artist's way. The group's height
-    // (top padding, header, card) is the scroll that carries it fully under the bar.
+    // once the search bar has gone under it — Playlist's and Artist's way. The search bar's height
+    // is the scroll that carries it fully under the bar.
     var devicesGroupHeightPx by remember { mutableIntStateOf(0) }
     val showPinnedBar by remember {
         derivedStateOf {
@@ -728,61 +728,50 @@ fun SettingScreen(
                             layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
                         },
                 )
-                SettingsSearchBar()
-                // Above every section, and inside item 0 rather than an item of its own, for the
-                // glow reason above.
-                SettingGroup(
-                    title = stringResource(Res.string.login_sync_section),
-                    modifier = Modifier.onSizeChanged { devicesGroupHeightPx = it.height },
-                ) {
-                    val syncPeer = librarySyncState.peers.firstOrNull()
+                SettingsSearchBar(Modifier.onSizeChanged { devicesGroupHeightPx = it.height })
+                SettingGroup(title = "Appearance") {
                     SettingItem(
-                        title =
-                            stringResource(
-                                if (getPlatform() == Platform.Android) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
-                            ),
-                        subtitle =
-                            when {
-                                getPlatform() != Platform.Android -> stringResource(Res.string.login_sync_desktop_description)
-                                syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
-                                else -> stringResource(Res.string.login_sync_android_description)
-                            },
-                        onClick = { showLoginSyncDialog = true },
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.library_sync_title),
-                        subtitle =
-                            when {
-                                librarySyncState.problem == LibrarySyncProblem.WINDOWS_PUBLIC_NETWORK -> {
-                                    stringResource(Res.string.library_sync_windows_public)
-                                }
-
-                                syncPeer == null -> {
-                                    stringResource(
-                                        if (getPlatform() == Platform.Android) {
-                                            Res.string.library_sync_not_paired_android
-                                        } else {
-                                            Res.string.library_sync_not_paired_desktop
+                        title = stringResource(Res.string.language),
+                        subtitle = SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US"),
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.language) },
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect =
+                                                SUPPORTED_LANGUAGE.items.map {
+                                                    (it.toString() == SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US")) to it.toString()
+                                                },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val code = SUPPORTED_LANGUAGE.getCodeFromLanguage(state.selectOne?.getSelected() ?: "English")
+                                            viewModel.setBasicAlertData(
+                                                SettingBasicAlertState(
+                                                    title = runBlocking { getString(Res.string.warning) },
+                                                    message = runBlocking { getString(Res.string.change_language_warning) },
+                                                    confirm =
+                                                        runBlocking { getString(Res.string.change) } to {
+                                                            sharedViewModel.activityRecreate()
+                                                            viewModel.setBasicAlertData(null)
+                                                            viewModel.changeLanguage(code)
+                                                        },
+                                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                                ),
+                                            )
                                         },
-                                    )
-                                }
-
-                                else -> {
-                                    val names = librarySyncState.peers.joinToString { it.name }
-                                    librarySyncState.lastSyncAt?.let { stringResource(Res.string.library_sync_peer_synced, names, syncedAgo(it)) }
-                                        ?: stringResource(Res.string.library_sync_peer_not_synced, names)
-                                }
-                            },
-                        onClick = { showLibrarySyncDialog = true },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
                     )
-                }
-                SettingGroup(title = stringResource(Res.string.user_interface)) {
                     val themeModeLabels =
                         listOf(
                             DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
                             DataStoreManager.THEME_MODE_DARK to stringResource(Res.string.theme_mode_dark),
                             DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
-                            DataStoreManager.THEME_MODE_AMOLED to "AMOLED black · pure black, raised cards near-black",
+                            DataStoreManager.THEME_MODE_AMOLED to "AMOLED black",
                         )
                     SettingItem(
                         title = stringResource(Res.string.theme),
@@ -807,6 +796,50 @@ fun SettingScreen(
                             )
                         },
                     )
+                    val colorSourceLabels =
+                        buildList {
+                            add(DataStoreManager.THEME_COLOR_DEFAULT to stringResource(Res.string.theme_color_default))
+                            if (isWallpaperDynamicColorSupported()) {
+                                add(DataStoreManager.THEME_COLOR_WALLPAPER to stringResource(Res.string.theme_color_wallpaper))
+                            }
+                            add(DataStoreManager.THEME_COLOR_CUSTOM to stringResource(Res.string.theme_color_custom))
+                            add(DataStoreManager.THEME_COLOR_ARTWORK to "From the playing song")
+                            add(DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT to "Gradient from the playing song")
+                        }
+                    SettingItem(
+                        title = stringResource(Res.string.theme_color),
+                        subtitle = colorSourceLabels.firstOrNull { it.first == themeColorSource }?.second ?: "",
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.theme_color) },
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = colorSourceLabels.map { (it.first == themeColorSource) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            colorSourceLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                sharedViewModel.setThemeColorSource(it)
+                                                if (it == DataStoreManager.THEME_COLOR_CUSTOM) {
+                                                    showColorPickerDialog = true
+                                                }
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
+                        SettingItem(
+                            title = stringResource(Res.string.custom_color),
+                            subtitle = "#${customThemeColorHex.takeLast(6)}",
+                            smallSubtitle = true,
+                            onClick = { showColorPickerDialog = true },
+                        )
+                    }
                     // The whole app's look, from the three apps it is built from (see AppLook).
                     val appLook by remember { sharedViewModel.getAppLook() }
                         .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN)
@@ -832,6 +865,39 @@ fun SettingScreen(
                                             val selected = state.selectOne?.getSelected()
                                             appLookLabels.firstOrNull { it.second == selected }?.first?.let {
                                                 sharedViewModel.setAppLook(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    // What the main pages sit on (see AppBackground).
+                    val appBackground by remember { sharedViewModel.getAppBackground() }
+                        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
+                    val appBackgroundLabels =
+                        listOf(
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN to "Plain · the theme's page colour",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.SONG_GRADIENT to "Song gradient · from the playing song's colours",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.ACCENT_GRADIENT to "Accent gradient · from the theme colour",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.AMOLED to "AMOLED black · pure black pages, tabs and sheets (dark theme)",
+                        )
+                    SettingItem(
+                        title = "Background",
+                        subtitle = appBackgroundLabels.firstOrNull { it.first == appBackground }?.second ?: "",
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = "Background",
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = appBackgroundLabels.map { (it.first == appBackground) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            appBackgroundLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                sharedViewModel.setAppBackground(it)
                                             }
                                         },
                                     dismiss = runBlocking { getString(Res.string.cancel) },
@@ -895,39 +961,60 @@ fun SettingScreen(
                             },
                         )
                     }
-                    // What the main pages sit on (see AppBackground).
-                    val appBackground by remember { sharedViewModel.getAppBackground() }
-                        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
-                    val appBackgroundLabels =
-                        listOf(
-                            io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN to "Plain · the theme's page colour",
-                            io.github.anshuly315.gunjan.ui.theme.AppBackground.SONG_GRADIENT to "Song gradient · from the playing song's colours",
-                            io.github.anshuly315.gunjan.ui.theme.AppBackground.ACCENT_GRADIENT to "Accent gradient · from the theme colour",
-                            io.github.anshuly315.gunjan.ui.theme.AppBackground.AMOLED to "AMOLED black · pure black pages, tabs and sheets (dark theme)",
-                        )
                     SettingItem(
-                        title = "Background",
-                        subtitle = appBackgroundLabels.firstOrNull { it.first == appBackground }?.second ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = "Background",
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = appBackgroundLabels.map { (it.first == appBackground) to it.second },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            appBackgroundLabels.firstOrNull { it.second == selected }?.first?.let {
-                                                sharedViewModel.setAppBackground(it)
-                                            }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
+                        title = stringResource(Res.string.enable_liquid_glass_effect),
+                        subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
+                        smallSubtitle = true,
+                        switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
                     )
+                    // erhu's liquid-glass strength: how frosted every glass surface is, Radio and Local included.
+                    if (enableLiquidGlass) {
+                        // After Lede's glass presets (see GlassLook).
+                        val glassLook by remember { sharedViewModel.getGlassLook() }
+                            .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.GlassLook.LIQUID)
+                        val glassLookLabels = io.github.anshuly315.gunjan.ui.theme.GlassLook.entries.map { it to it.label }
+                        SettingItem(
+                            title = "Glass look",
+                            subtitle = glassLook.label,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = "Glass look",
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = glassLookLabels.map { (it.first == glassLook) to it.second },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                glassLookLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                    sharedViewModel.setGlassLook(it)
+                                                }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                        val stored by remember { sharedViewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
+                        var strength by remember(stored) { androidx.compose.runtime.mutableFloatStateOf(stored) }
+                        SettingItem(
+                            title = "Glass strength",
+                            subtitle = "${(strength * 100).toInt()}% · from clear to frosted",
+                            smallSubtitle = true,
+                        )
+                        androidx.compose.material3.Slider(
+                            value = strength,
+                            onValueChange = {
+                                strength = it
+                                io.github.anshuly315.gunjan.ui.component.GlassTuning.strength = it
+                            },
+                            onValueChangeFinished = { sharedViewModel.setGlassStrength(strength) },
+                            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                        )
+                    }
+                }
+                SettingGroup(title = "Now Playing") {
                     // The Apple Music treatments ARE the blur — the frosted page behind the player, and
                     // the depth of field on the lyrics — and Modifier.blur is a documented no-op below
                     // Android 12, so on an older device they render as a flat, wrong-looking version of
@@ -1004,771 +1091,11 @@ fun SettingScreen(
                             },
                         )
                     }
-
-                    // Independent of BOTH style settings, and not gated on Android 12: this changes
-                    // what the words SAY, not how they are drawn, so it applies to every style on
-                    // every version. Sits next to them because a user looking for "something about
-                    // lyrics" looks in one place.
-                    val romanizationLabels =
-                        listOf(
-                            RomanizationLanguage.JAPANESE to stringResource(Res.string.romanization_japanese),
-                            RomanizationLanguage.KOREAN to stringResource(Res.string.romanization_korean),
-                            RomanizationLanguage.CHINESE to stringResource(Res.string.romanization_chinese),
-                            RomanizationLanguage.HINDI to stringResource(Res.string.romanization_hindi),
-                            RomanizationLanguage.PUNJABI to stringResource(Res.string.romanization_punjabi),
-                            RomanizationLanguage.RUSSIAN to stringResource(Res.string.romanization_russian),
-                            RomanizationLanguage.UKRAINIAN to stringResource(Res.string.romanization_ukrainian),
-                            RomanizationLanguage.SERBIAN to stringResource(Res.string.romanization_serbian),
-                            RomanizationLanguage.BULGARIAN to stringResource(Res.string.romanization_bulgarian),
-                            RomanizationLanguage.BELARUSIAN to stringResource(Res.string.romanization_belarusian),
-                            RomanizationLanguage.KYRGYZ to stringResource(Res.string.romanization_kyrgyz),
-                            RomanizationLanguage.MACEDONIAN to stringResource(Res.string.romanization_macedonian),
-                        )
-                    val romanizationSelected = RomanizationLanguage.parse(romanizationStored)
-                    SettingItem(
-                        title = stringResource(Res.string.lyrics_romanization),
-                        // Two different jobs for one line. Off, the row has to explain what the
-                        // feature IS — nobody guesses "romanization" from the title alone. On, the only
-                        // question worth answering at a glance is which of the twelve are picked, and
-                        // the explanation has served its purpose.
-                        subtitle =
-                            if (romanizationSelected.isEmpty()) {
-                                stringResource(Res.string.lyrics_romanization_description)
-                            } else {
-                                val selectedNames =
-                                    romanizationLabels.filter { it.first in romanizationSelected }.joinToString(", ") { it.second }
-                                // Japanese is the one language with a dictionary pack to fetch; while
-                                // that is in flight — or has failed — the row says so, instead of
-                                // listing Japanese as if it were already live.
-                                when {
-                                    RomanizationLanguage.JAPANESE !in romanizationSelected -> selectedNames
-                                    japaneseDictionaryState == RomanizationDictionaryState.DOWNLOADING ->
-                                        "$selectedNames — ${stringResource(Res.string.romanization_japanese_dict_downloading)}"
-                                    japaneseDictionaryState == RomanizationDictionaryState.FAILED ->
-                                        "$selectedNames — ${stringResource(Res.string.romanization_japanese_dict_failed)}"
-                                    else -> selectedNames
-                                }
-                            },
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.lyrics_romanization) },
-                                    // NO `message` here, deliberately. The dialog picks its body with
-                                    // an if/else-if chain that tests `message` FIRST, and that branch
-                                    // renders only the text and an optional textField — a multipleSelect
-                                    // passed alongside it is never reached, so the dialog came up with
-                                    // the description and no languages at all.
-                                    multipleSelect =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                romanizationLabels.map { (language, label) ->
-                                                    (language in romanizationSelected) to label
-                                                },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.save) } to { state ->
-                                            val chosen = state.multipleSelect?.getListSelected().orEmpty()
-                                            val languages =
-                                                romanizationLabels.filter { it.second in chosen }.map { it.first }.toSet()
-                                            sharedViewModel.setRomanizationLanguages(languages)
-                                            // Japanese needs its dictionary pack on disk. A no-op when
-                                            // it is already there (or bundled, as on Desktop) — and the
-                                            // retry after a FAILED attempt is simply confirming again.
-                                            if (RomanizationLanguage.JAPANESE in languages) {
-                                                viewModel.downloadJapaneseDictionaryIfNeeded()
-                                            }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    val colorSourceLabels =
-                        buildList {
-                            add(DataStoreManager.THEME_COLOR_DEFAULT to stringResource(Res.string.theme_color_default))
-                            if (isWallpaperDynamicColorSupported()) {
-                                add(DataStoreManager.THEME_COLOR_WALLPAPER to stringResource(Res.string.theme_color_wallpaper))
-                            }
-                            add(DataStoreManager.THEME_COLOR_CUSTOM to stringResource(Res.string.theme_color_custom))
-                            add(DataStoreManager.THEME_COLOR_ARTWORK to "From the playing song")
-                            add(DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT to "Gradient from the playing song")
-                        }
-                    SettingItem(
-                        title = stringResource(Res.string.theme_color),
-                        subtitle = colorSourceLabels.firstOrNull { it.first == themeColorSource }?.second ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.theme_color) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = colorSourceLabels.map { (it.first == themeColorSource) to it.second },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            colorSourceLabels.firstOrNull { it.second == selected }?.first?.let {
-                                                sharedViewModel.setThemeColorSource(it)
-                                                if (it == DataStoreManager.THEME_COLOR_CUSTOM) {
-                                                    showColorPickerDialog = true
-                                                }
-                                            }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
-                        SettingItem(
-                            title = stringResource(Res.string.custom_color),
-                            subtitle = "#${customThemeColorHex.takeLast(6)}",
-                            smallSubtitle = true,
-                            onClick = { showColorPickerDialog = true },
-                        )
-                    }
-                    SettingItem(
-                        title = stringResource(Res.string.enable_liquid_glass_effect),
-                        subtitle = stringResource(Res.string.enable_liquid_glass_effect_description),
-                        smallSubtitle = true,
-                        switch = (enableLiquidGlass to { viewModel.setEnableLiquidGlass(it) }),
-                    )
-                    // erhu's liquid-glass strength: how frosted every glass surface is, Radio and Local included.
-                    if (enableLiquidGlass) {
-                        // After Lede's glass presets (see GlassLook).
-                        val glassLook by remember { sharedViewModel.getGlassLook() }
-                            .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.GlassLook.LIQUID)
-                        val glassLookLabels = io.github.anshuly315.gunjan.ui.theme.GlassLook.entries.map { it to it.label }
-                        SettingItem(
-                            title = "Glass look",
-                            subtitle = glassLook.label,
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = "Glass look",
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect = glassLookLabels.map { (it.first == glassLook) to it.second },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.change) } to { state ->
-                                                val selected = state.selectOne?.getSelected()
-                                                glassLookLabels.firstOrNull { it.second == selected }?.first?.let {
-                                                    sharedViewModel.setGlassLook(it)
-                                                }
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-                        val stored by remember { sharedViewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
-                        var strength by remember(stored) { androidx.compose.runtime.mutableFloatStateOf(stored) }
-                        SettingItem(
-                            title = "Glass strength",
-                            subtitle = "${(strength * 100).toInt()}% · from clear to frosted",
-                            smallSubtitle = true,
-                        )
-                        androidx.compose.material3.Slider(
-                            value = strength,
-                            onValueChange = {
-                                strength = it
-                                io.github.anshuly315.gunjan.ui.component.GlassTuning.strength = it
-                            },
-                            onValueChangeFinished = { sharedViewModel.setGlassStrength(strength) },
-                            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                        )
-                    }
                 }
             }
         }
-        item(key = "content") {
-            SettingGroup(title = stringResource(Res.string.content), scope = SettingsScope.YouTube) {
-                SettingItem(
-                    title = stringResource(Res.string.youtube_account),
-                    subtitle = stringResource(Res.string.manage_your_youtube_accounts),
-                    onClick = {
-                        viewModel.getAllGoogleAccount()
-                        showYouTubeAccountDialog = true
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.language),
-                    subtitle = SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US"),
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.language) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            SUPPORTED_LANGUAGE.items.map {
-                                                (it.toString() == SUPPORTED_LANGUAGE.getLanguageFromCode(language ?: "en-US")) to it.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        val code = SUPPORTED_LANGUAGE.getCodeFromLanguage(state.selectOne?.getSelected() ?: "English")
-                                        viewModel.setBasicAlertData(
-                                            SettingBasicAlertState(
-                                                title = runBlocking { getString(Res.string.warning) },
-                                                message = runBlocking { getString(Res.string.change_language_warning) },
-                                                confirm =
-                                                    runBlocking { getString(Res.string.change) } to {
-                                                        sharedViewModel.activityRecreate()
-                                                        viewModel.setBasicAlertData(null)
-                                                        viewModel.changeLanguage(code)
-                                                    },
-                                                dismiss = runBlocking { getString(Res.string.cancel) },
-                                            ),
-                                        )
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.content_country),
-                    subtitle = location ?: "",
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.content_country) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            SUPPORTED_LOCATION.items.map { item ->
-                                                (item.toString() == location) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeLocation(
-                                            state.selectOne?.getSelected() ?: "US",
-                                        )
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.preferred_audio_language),
-                    subtitle = preferredAudioLanguage.ifEmpty { stringResource(Res.string.original_audio) },
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.preferred_audio_language) },
-                                textField =
-                                    SettingAlertState.TextFieldData(
-                                        label = runBlocking { getString(Res.string.preferred_audio_language) },
-                                        value = preferredAudioLanguage,
-                                        // Empty is valid here: it means "original audio".
-                                        verifyCodeBlock = {
-                                            (it.isEmpty() || it.isTwoLetterCode()) to
-                                                runBlocking { getString(Res.string.invalid_language_code) }
-                                        },
-                                    ),
-                                message = runBlocking { getString(Res.string.preferred_audio_language_message) },
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.setPreferredAudioLanguage(state.textField?.value ?: "")
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.quality),
-                    subtitle = quality ?: "",
-                    smallSubtitle = true,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            QUALITY.items.map { item ->
-                                                (item.toString() == quality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeQuality(state.selectOne?.getSelected())
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.download_quality),
-                    subtitle = downloadQuality ?: "",
-                    smallSubtitle = true,
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.download_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            QUALITY.items.map { item ->
-                                                (item.toString() == downloadQuality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        state.selectOne?.getSelected()?.let { viewModel.setDownloadQuality(it) }
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.video_quality),
-                    subtitle = videoQuality ?: "",
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.video_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            VIDEO_QUALITY.items.map { item ->
-                                                (item.toString() == videoQuality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.changeVideoQuality(state.selectOne?.getSelected() ?: "")
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.video_download_quality),
-                    subtitle = videoDownloadQuality ?: "",
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.video_download_quality) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            VIDEO_QUALITY.items.map { item ->
-                                                (item.toString() == videoDownloadQuality) to item.toString()
-                                            },
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.setVideoDownloadQuality(state.selectOne?.getSelected() ?: "")
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.auto_download_liked_songs),
-                    subtitle = stringResource(Res.string.auto_download_liked_songs_description),
-                    smallSubtitle = true,
-                    switch = (autoDownloadLikedSongs to { viewModel.setAutoDownloadLikedSongs(it) }),
-                )
-                // Smart downloads are Android only.
-                if (getPlatform() == Platform.Android) {
-                    SettingItem(
-                        title = stringResource(Res.string.smart_downloads),
-                        subtitle =
-                            stringResource(
-                                if (localTrackingEnabled) {
-                                    Res.string.smart_downloads_description
-                                } else {
-                                    Res.string.smart_downloads_needs_local_tracking
-                                },
-                            ),
-                        smallSubtitle = true,
-                        switch = (smartDownloadsEnabled to { viewModel.setSmartDownloadsEnabled(it) }),
-                        // Songs are picked from local tracking, so it gates switching on. Switching off
-                        // stays possible without it, or the downloaded songs could not be cleared.
-                        isEnable = localTrackingEnabled || smartDownloadsEnabled,
-                    )
-                    if (smartDownloadsEnabled) {
-                        SettingItem(
-                            title = stringResource(Res.string.smart_downloads_size),
-                            subtitle = stringResource(Res.string.smart_downloads_size_value, smartDownloadsCount),
-                            smallSubtitle = true,
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.smart_downloads_size) },
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect =
-                                                    listOf(25, 50, 100).map { count ->
-                                                        (count == smartDownloadsCount) to count.toString()
-                                                    },
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.change) } to { state ->
-                                                state.selectOne?.getSelected()?.toIntOrNull()?.let { viewModel.setSmartDownloadsCount(it) }
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-                    }
-                }
-                SettingItem(
-                    title = stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
-                    subtitle = stringResource(Res.string.such_as_music_video_lyrics_video_podcasts_and_more),
-                    smallSubtitle = true,
-                    switch = (playVideo to { viewModel.setPlayVideoInsteadOfAudio(it) }),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.radio_audio_only),
-                    subtitle = stringResource(Res.string.radio_audio_only_description),
-                    smallSubtitle = true,
-                    switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.sync_follow_to_youtube),
-                    subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
-                    smallSubtitle = true,
-                    switch = (syncFollowToYouTube to { viewModel.setSyncFollowToYouTube(it) }),
-                    // Writing to someone's YouTube account needs a session, so the row is dead
-                    // while signed out. Clearing the stored flag is NOT done from here: the reset
-                    // belongs to the logout itself (SettingsViewModel.setUsedAccount /
-                    // logOutAllYouTube), which runs whether or not Settings is ever opened.
-                    isEnable = loggedIn == DataStoreManager.TRUE,
-                )
-                SettingItem(
-                    title = stringResource(Res.string.send_back_listening_data_to_google),
-                    subtitle =
-                        stringResource(
-                            Res.string
-                                .upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in,
-                        ),
-                    smallSubtitle = true,
-                    switch = (sendData to { viewModel.setSendBackToGoogle(it) }),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.play_explicit_content),
-                    subtitle = stringResource(Res.string.play_explicit_content_description),
-                    switch = (explicitContentEnabled to { viewModel.setExplicitContentEnabled(it) }),
-                )
-                SettingItem(
-                    title = stringResource(Res.string.keep_your_youtube_playlist_offline),
-                    subtitle = stringResource(Res.string.keep_your_youtube_playlist_offline_description),
-                    switch = (keepYoutubePlaylistOffline to { viewModel.setKeepYouTubePlaylistOffline(it) }),
-                )
-                /*
-                SettingItem(
-                    title = stringResource(Res.string.combine_local_and_youtube_liked_songs),
-                    subtitle = stringResource(Res.string.combine_local_and_youtube_liked_songs_description),
-                    switch = (combineLocalAndYouTubeLiked to { viewModel.setCombineLocalAndYouTubeLiked(it) })
-                )
-                 */
-                SettingItem(
-                    title = stringResource(Res.string.proxy),
-                    subtitle = stringResource(Res.string.proxy_description),
-                    switch = (usingProxy to { viewModel.setUsingProxy(it) }),
-                )
-                Crossfade(usingProxy) { it ->
-                    if (it) {
-                        Column {
-                            SettingItem(
-                                title = stringResource(Res.string.proxy_type),
-                                subtitle =
-                                    when (proxyType) {
-                                        DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> stringResource(Res.string.http)
-                                        DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> stringResource(Res.string.socks)
-                                    },
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.proxy_type) },
-                                            selectOne =
-                                                SettingAlertState.SelectData(
-                                                    listSelect =
-                                                        listOf(
-                                                            (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_HTTP) to
-                                                                runBlocking {
-                                                                    getString(
-                                                                        Res.string.http,
-                                                                    )
-                                                                },
-                                                            (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_SOCKS) to
-                                                                runBlocking { getString(Res.string.socks) },
-                                                        ),
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    viewModel.setProxy(
-                                                        if (state.selectOne?.getSelected() == runBlocking { getString(Res.string.socks) }) {
-                                                            DataStoreManager.ProxyType.PROXY_TYPE_SOCKS
-                                                        } else {
-                                                            DataStoreManager.ProxyType.PROXY_TYPE_HTTP
-                                                        },
-                                                        proxyHost,
-                                                        proxyPort,
-                                                    )
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                            SettingItem(
-                                title = stringResource(Res.string.proxy_host),
-                                subtitle = proxyHost,
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.proxy_host) },
-                                            message = runBlocking { getString(Res.string.proxy_host_message) },
-                                            textField =
-                                                SettingAlertState.TextFieldData(
-                                                    label = runBlocking { getString(Res.string.proxy_host) },
-                                                    value = proxyHost,
-                                                    verifyCodeBlock = {
-                                                        isValidProxyHost(it) to runBlocking { getString(Res.string.invalid_host) }
-                                                    },
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    viewModel.setProxy(
-                                                        proxyType,
-                                                        state.textField?.value ?: "",
-                                                        proxyPort,
-                                                    )
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                            SettingItem(
-                                title = stringResource(Res.string.proxy_port),
-                                subtitle = proxyPort.toString(),
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.proxy_port) },
-                                            message = runBlocking { getString(Res.string.proxy_port_message) },
-                                            textField =
-                                                SettingAlertState.TextFieldData(
-                                                    label = runBlocking { getString(Res.string.proxy_port) },
-                                                    value = proxyPort.toString(),
-                                                    verifyCodeBlock = {
-                                                        (it.toIntOrNull() != null) to runBlocking { getString(Res.string.invalid_port) }
-                                                    },
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    viewModel.setProxy(
-                                                        proxyType,
-                                                        proxyHost,
-                                                        state.textField?.value?.toIntOrNull() ?: 0,
-                                                    )
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                            SettingItem(
-                                title = stringResource(Res.string.proxy_username),
-                                subtitle = proxyUsername,
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.proxy_username) },
-                                            message = runBlocking { getString(Res.string.proxy_username_message) },
-                                            textField =
-                                                SettingAlertState.TextFieldData(
-                                                    label = runBlocking { getString(Res.string.proxy_username) },
-                                                    value = proxyUsername,
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    viewModel.setProxyCredentials(
-                                                        state.textField?.value ?: "",
-                                                        proxyPassword,
-                                                    )
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                            SettingItem(
-                                title = stringResource(Res.string.proxy_password),
-                                subtitle =
-                                    if (proxyPassword.isEmpty()) {
-                                        ""
-                                    } else {
-                                        "\u2022".repeat(proxyPassword.length)
-                                    },
-                                onClick = {
-                                    viewModel.setAlertData(
-                                        SettingAlertState(
-                                            title = runBlocking { getString(Res.string.proxy_password) },
-                                            message = runBlocking { getString(Res.string.proxy_password_message) },
-                                            textField =
-                                                SettingAlertState.TextFieldData(
-                                                    label = runBlocking { getString(Res.string.proxy_password) },
-                                                    value = proxyPassword,
-                                                ),
-                                            confirm =
-                                                runBlocking { getString(Res.string.change) } to { state ->
-                                                    viewModel.setProxyCredentials(
-                                                        proxyUsername,
-                                                        state.textField?.value ?: "",
-                                                    )
-                                                },
-                                            dismiss = runBlocking { getString(Res.string.cancel) },
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (getPlatform() == Platform.Android) {
-            item(key = "audio") {
-                SettingGroup(title = stringResource(Res.string.audio)) {
-                    SettingItem(
-                        title = stringResource(Res.string.normalize_volume),
-                        subtitle = stringResource(Res.string.balance_media_loudness),
-                        switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
-                    )
-                    SettingItem(
-                        title = stringResource(Res.string.skip_silent),
-                        subtitle = stringResource(Res.string.skip_no_music_part),
-                        switch = (skipSilent to { viewModel.setSkipSilent(it) }),
-                    )
-                    val equalizerTypeLabels =
-                        listOf(
-                            DataStoreManager.EQUALIZER_TYPE_BUILT_IN to stringResource(Res.string.equalizer_type_built_in),
-                            DataStoreManager.EQUALIZER_TYPE_SYSTEM to stringResource(Res.string.equalizer_type_system),
-                        )
-                    SettingItem(
-                        title = stringResource(Res.string.equalizer_type),
-                        subtitle = equalizerTypeLabels.firstOrNull { it.first == equalizerType }?.second ?: "",
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.equalizer_type) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect = equalizerTypeLabels.map { (it.first == equalizerType) to it.second },
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            val selected = state.selectOne?.getSelected()
-                                            equalizerTypeLabels.firstOrNull { it.second == selected }?.first?.let {
-                                                viewModel.setEqualizerType(it)
-                                            }
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    AnimatedVisibility(visible = equalizerType == DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
-                        SettingItem(
-                            title = stringResource(Res.string.open_system_equalizer),
-                            subtitle =
-                                if (castState.isRemote) {
-                                    stringResource(Res.string.not_available_while_casting)
-                                } else {
-                                    stringResource(Res.string.use_your_system_equalizer)
-                                },
-                            isEnable = !castState.isRemote,
-                            onClick = {
-                                coroutineScope.launch {
-                                    resultLauncher.launch()
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        item(key = "sound_effects") {
-            // Every sound-shaping effect in one place, for YouTube, radio and phone files alike.
-            SettingGroup(title = "Sound effects") {
-                // Under Playback rather than Audio because that whole group sits inside an
-                // Android-only branch — "Open system equalizer" is an Android feature — and this
-                // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the
-                // Media3 sink on Android, driven from the same stored curve.
-                AnimatedVisibility(visible = getPlatform() != Platform.Android || equalizerType != DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
-                    Column {
-                        SettingItem(
-                            title = stringResource(Res.string.equalizer),
-                            subtitle = stringResource(Res.string.equalizer_description),
-                            smallSubtitle = true,
-                            switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
-                        )
-                        // Only while on. A curve that visibly does nothing is worse than no curve —
-                        // and the stored bands survive the switch, so turning it back on returns to
-                        // the shape the user built rather than to flat.
-                        AnimatedVisibility(visible = equalizerEnabled) {
-                            EqualizerSection()
-                        }
-                    }
-                }
-                // Beside the equalizer rather than in its own group: all three are the same kind of
-                // thing — one stored setting reshaping the audio on both backends — and a user
-                // hunting for "reverb" looks wherever the sound settings are, not under a heading
-                // they have to guess.
-                SettingItem(
-                    title = stringResource(Res.string.audio_delay),
-                    subtitle = stringResource(Res.string.audio_delay_description),
-                    smallSubtitle = true,
-                    switch = (delayEnabled to { viewModel.setDelayEnabled(it) }),
-                )
-                // Only while on, like the curve — and the three values survive the switch, so
-                // turning it back on returns to the echo the user dialled in.
-                AnimatedVisibility(visible = delayEnabled) {
-                    DelaySection()
-                }
-                SettingItem(
-                    title = stringResource(Res.string.audio_reverb),
-                    subtitle = stringResource(Res.string.audio_reverb_description),
-                    smallSubtitle = true,
-                    switch = (reverbEnabled to { viewModel.setReverbEnabled(it) }),
-                )
-                // Same again: the room and the wet level outlive the switch.
-                AnimatedVisibility(visible = reverbEnabled) {
-                    ReverbSection()
-                }
-                SettingItem(
-                    title = stringResource(Res.string.audio_eight_d),
-                    subtitle =
-                        when {
-                            castState.isRemote -> stringResource(Res.string.not_available_while_casting)
-                            !eightDAvailable -> stringResource(Res.string.eight_d_unavailable)
-                            else -> stringResource(Res.string.audio_eight_d_description)
-                        },
-                    smallSubtitle = true,
-                    switch = (eightDEnabled to viewModel::setEightDEnabled),
-                    // A saved on-state may still be switched off when the native filter is absent.
-                    isEnable = !castState.isRemote && (eightDAvailable || eightDEnabled),
-                )
-                AnimatedVisibility(visible = eightDEnabled && eightDAvailable && !castState.isRemote) {
-                    EightDSection()
-                }
-            }
+        item(key = "radio_local") {
+            io.github.anshuly315.gunjan.ui.screen.radio.RadioLocalSettingsGroup()
         }
         item(key = "playback") {
             SettingGroup(title = stringResource(Res.string.playback)) {
@@ -1891,44 +1218,213 @@ fun SettingScreen(
                 }
             }
         }
-        // Deliberately not part of "storage" further down, which is Android-only: tracking and the
-        // rows it leaves behind exist on Desktop just the same. The switch that produces the history
-        // and the button that erases it belong together.
-        item(key = "listening_history") {
-            SettingGroup(title = stringResource(Res.string.listening_history)) {
+        if (getPlatform() == Platform.Android) {
+            item(key = "audio") {
+                SettingGroup(title = "Sound") {
+                    SettingItem(
+                        title = stringResource(Res.string.normalize_volume),
+                        subtitle = stringResource(Res.string.balance_media_loudness),
+                        switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.skip_silent),
+                        subtitle = stringResource(Res.string.skip_no_music_part),
+                        switch = (skipSilent to { viewModel.setSkipSilent(it) }),
+                    )
+                    val equalizerTypeLabels =
+                        listOf(
+                            DataStoreManager.EQUALIZER_TYPE_BUILT_IN to stringResource(Res.string.equalizer_type_built_in),
+                            DataStoreManager.EQUALIZER_TYPE_SYSTEM to stringResource(Res.string.equalizer_type_system),
+                        )
+                    SettingItem(
+                        title = stringResource(Res.string.equalizer_type),
+                        subtitle = equalizerTypeLabels.firstOrNull { it.first == equalizerType }?.second ?: "",
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = runBlocking { getString(Res.string.equalizer_type) },
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = equalizerTypeLabels.map { (it.first == equalizerType) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            equalizerTypeLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                viewModel.setEqualizerType(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    AnimatedVisibility(visible = equalizerType == DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
+                        SettingItem(
+                            title = stringResource(Res.string.open_system_equalizer),
+                            subtitle =
+                                if (castState.isRemote) {
+                                    stringResource(Res.string.not_available_while_casting)
+                                } else {
+                                    stringResource(Res.string.use_your_system_equalizer)
+                                },
+                            isEnable = !castState.isRemote,
+                            onClick = {
+                                coroutineScope.launch {
+                                    resultLauncher.launch()
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "sound_effects") {
+            // Every sound-shaping effect in one place, for YouTube, radio and phone files alike.
+            SettingGroup(title = "Equalizer & effects") {
+                // Under Playback rather than Audio because that whole group sits inside an
+                // Android-only branch — "Open system equalizer" is an Android feature — and this
+                // one is on both platforms: mpv's `af` chain on Desktop, an AudioProcessor in the
+                // Media3 sink on Android, driven from the same stored curve.
+                AnimatedVisibility(visible = getPlatform() != Platform.Android || equalizerType != DataStoreManager.EQUALIZER_TYPE_SYSTEM) {
+                    Column {
+                        SettingItem(
+                            title = stringResource(Res.string.equalizer),
+                            subtitle = stringResource(Res.string.equalizer_description),
+                            smallSubtitle = true,
+                            switch = (equalizerEnabled to { viewModel.setEqualizerEnabled(it) }),
+                        )
+                        // Only while on. A curve that visibly does nothing is worse than no curve —
+                        // and the stored bands survive the switch, so turning it back on returns to
+                        // the shape the user built rather than to flat.
+                        AnimatedVisibility(visible = equalizerEnabled) {
+                            EqualizerSection()
+                        }
+                    }
+                }
+                // Beside the equalizer rather than in its own group: all three are the same kind of
+                // thing — one stored setting reshaping the audio on both backends — and a user
+                // hunting for "reverb" looks wherever the sound settings are, not under a heading
+                // they have to guess.
                 SettingItem(
-                    title = stringResource(Res.string.local_tracking_title),
-                    subtitle = stringResource(Res.string.local_tracking_description),
-                    switch = (localTrackingEnabled to { viewModel.setLocalTrackingEnabled(it) }),
+                    title = stringResource(Res.string.audio_delay),
+                    subtitle = stringResource(Res.string.audio_delay_description),
+                    smallSubtitle = true,
+                    switch = (delayEnabled to { viewModel.setDelayEnabled(it) }),
                 )
+                // Only while on, like the curve — and the three values survive the switch, so
+                // turning it back on returns to the echo the user dialled in.
+                AnimatedVisibility(visible = delayEnabled) {
+                    DelaySection()
+                }
                 SettingItem(
-                    title = stringResource(Res.string.clear_listening_history),
-                    subtitle = stringResource(Res.string.clear_listening_history_description),
+                    title = stringResource(Res.string.audio_reverb),
+                    subtitle = stringResource(Res.string.audio_reverb_description),
+                    smallSubtitle = true,
+                    switch = (reverbEnabled to { viewModel.setReverbEnabled(it) }),
+                )
+                // Same again: the room and the wet level outlive the switch.
+                AnimatedVisibility(visible = reverbEnabled) {
+                    ReverbSection()
+                }
+                SettingItem(
+                    title = stringResource(Res.string.audio_eight_d),
+                    subtitle =
+                        when {
+                            castState.isRemote -> stringResource(Res.string.not_available_while_casting)
+                            !eightDAvailable -> stringResource(Res.string.eight_d_unavailable)
+                            else -> stringResource(Res.string.audio_eight_d_description)
+                        },
+                    smallSubtitle = true,
+                    switch = (eightDEnabled to viewModel::setEightDEnabled),
+                    // A saved on-state may still be switched off when the native filter is absent.
+                    isEnable = !castState.isRemote && (eightDAvailable || eightDEnabled),
+                )
+                AnimatedVisibility(visible = eightDEnabled && eightDAvailable && !castState.isRemote) {
+                    EightDSection()
+                }
+            }
+        }
+        item(key = "lyrics") {
+            SettingGroup(title = stringResource(Res.string.lyrics)) {
+                // Independent of BOTH style settings, and not gated on Android 12: this changes
+                // what the words SAY, not how they are drawn, so it applies to every style on
+                // every version. Sits next to them because a user looking for "something about
+                // lyrics" looks in one place.
+                val romanizationLabels =
+                    listOf(
+                        RomanizationLanguage.JAPANESE to stringResource(Res.string.romanization_japanese),
+                        RomanizationLanguage.KOREAN to stringResource(Res.string.romanization_korean),
+                        RomanizationLanguage.CHINESE to stringResource(Res.string.romanization_chinese),
+                        RomanizationLanguage.HINDI to stringResource(Res.string.romanization_hindi),
+                        RomanizationLanguage.PUNJABI to stringResource(Res.string.romanization_punjabi),
+                        RomanizationLanguage.RUSSIAN to stringResource(Res.string.romanization_russian),
+                        RomanizationLanguage.UKRAINIAN to stringResource(Res.string.romanization_ukrainian),
+                        RomanizationLanguage.SERBIAN to stringResource(Res.string.romanization_serbian),
+                        RomanizationLanguage.BULGARIAN to stringResource(Res.string.romanization_bulgarian),
+                        RomanizationLanguage.BELARUSIAN to stringResource(Res.string.romanization_belarusian),
+                        RomanizationLanguage.KYRGYZ to stringResource(Res.string.romanization_kyrgyz),
+                        RomanizationLanguage.MACEDONIAN to stringResource(Res.string.romanization_macedonian),
+                    )
+                val romanizationSelected = RomanizationLanguage.parse(romanizationStored)
+                SettingItem(
+                    title = stringResource(Res.string.lyrics_romanization),
+                    // Two different jobs for one line. Off, the row has to explain what the
+                    // feature IS — nobody guesses "romanization" from the title alone. On, the only
+                    // question worth answering at a glance is which of the twelve are picked, and
+                    // the explanation has served its purpose.
+                    subtitle =
+                        if (romanizationSelected.isEmpty()) {
+                            stringResource(Res.string.lyrics_romanization_description)
+                        } else {
+                            val selectedNames =
+                                romanizationLabels.filter { it.first in romanizationSelected }.joinToString(", ") { it.second }
+                            // Japanese is the one language with a dictionary pack to fetch; while
+                            // that is in flight — or has failed — the row says so, instead of
+                            // listing Japanese as if it were already live.
+                            when {
+                                RomanizationLanguage.JAPANESE !in romanizationSelected -> selectedNames
+                                japaneseDictionaryState == RomanizationDictionaryState.DOWNLOADING ->
+                                    "$selectedNames — ${stringResource(Res.string.romanization_japanese_dict_downloading)}"
+                                japaneseDictionaryState == RomanizationDictionaryState.FAILED ->
+                                    "$selectedNames — ${stringResource(Res.string.romanization_japanese_dict_failed)}"
+                                else -> selectedNames
+                            }
+                        },
                     onClick = {
-                        viewModel.setBasicAlertData(
-                            SettingBasicAlertState(
-                                title = runBlocking { getString(Res.string.clear_listening_history) },
-                                message =
-                                    runBlocking {
-                                        val confirm = getString(Res.string.clear_listening_history_confirm)
-                                        if (viewModel.librarySyncPaired) "$confirm\n\n${getString(Res.string.clear_listening_history_unpairs)}" else confirm
-                                    },
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.lyrics_romanization) },
+                                // NO `message` here, deliberately. The dialog picks its body with
+                                // an if/else-if chain that tests `message` FIRST, and that branch
+                                // renders only the text and an optional textField — a multipleSelect
+                                // passed alongside it is never reached, so the dialog came up with
+                                // the description and no languages at all.
+                                multipleSelect =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            romanizationLabels.map { (language, label) ->
+                                                (language in romanizationSelected) to label
+                                            },
+                                    ),
                                 confirm =
-                                    runBlocking { getString(Res.string.clear) } to {
-                                        viewModel.clearListeningHistory()
+                                    runBlocking { getString(Res.string.save) } to { state ->
+                                        val chosen = state.multipleSelect?.getListSelected().orEmpty()
+                                        val languages =
+                                            romanizationLabels.filter { it.second in chosen }.map { it.first }.toSet()
+                                        sharedViewModel.setRomanizationLanguages(languages)
+                                        // Japanese needs its dictionary pack on disk. A no-op when
+                                        // it is already there (or bundled, as on Desktop) — and the
+                                        // retry after a FAILED attempt is simply confirming again.
+                                        if (RomanizationLanguage.JAPANESE in languages) {
+                                            viewModel.downloadJapaneseDictionaryIfNeeded()
+                                        }
                                     },
                                 dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
                 )
-            }
-        }
-        item(key = "radio_local") {
-            io.github.anshuly315.gunjan.ui.screen.radio.RadioLocalSettingsGroup()
-        }
-        item(key = "lyrics") {
-            SettingGroup(title = stringResource(Res.string.lyrics)) {
                 SettingItem(
                     title = stringResource(Res.string.main_lyrics_provider),
                     subtitle =
@@ -2127,6 +1623,394 @@ fun SettingScreen(
                 )
             }
         }
+        item(key = "youtube") {
+            SettingGroup(title = "YouTube", scope = SettingsScope.YouTube) {
+                SettingItem(
+                    title = stringResource(Res.string.youtube_account),
+                    subtitle = stringResource(Res.string.manage_your_youtube_accounts),
+                    onClick = {
+                        viewModel.getAllGoogleAccount()
+                        showYouTubeAccountDialog = true
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.content_country),
+                    subtitle = location ?: "",
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.content_country) },
+                                selectOne =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            SUPPORTED_LOCATION.items.map { item ->
+                                                (item.toString() == location) to item.toString()
+                                            },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        viewModel.changeLocation(
+                                            state.selectOne?.getSelected() ?: "US",
+                                        )
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.preferred_audio_language),
+                    subtitle = preferredAudioLanguage.ifEmpty { stringResource(Res.string.original_audio) },
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.preferred_audio_language) },
+                                textField =
+                                    SettingAlertState.TextFieldData(
+                                        label = runBlocking { getString(Res.string.preferred_audio_language) },
+                                        value = preferredAudioLanguage,
+                                        // Empty is valid here: it means "original audio".
+                                        verifyCodeBlock = {
+                                            (it.isEmpty() || it.isTwoLetterCode()) to
+                                                runBlocking { getString(Res.string.invalid_language_code) }
+                                        },
+                                    ),
+                                message = runBlocking { getString(Res.string.preferred_audio_language_message) },
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        viewModel.setPreferredAudioLanguage(state.textField?.value ?: "")
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.play_explicit_content),
+                    subtitle = stringResource(Res.string.play_explicit_content_description),
+                    switch = (explicitContentEnabled to { viewModel.setExplicitContentEnabled(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.play_video_for_video_track_instead_of_audio_only),
+                    subtitle = stringResource(Res.string.such_as_music_video_lyrics_video_podcasts_and_more),
+                    smallSubtitle = true,
+                    switch = (playVideo to { viewModel.setPlayVideoInsteadOfAudio(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.radio_audio_only),
+                    subtitle = stringResource(Res.string.radio_audio_only_description),
+                    smallSubtitle = true,
+                    switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.sync_follow_to_youtube),
+                    subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
+                    smallSubtitle = true,
+                    switch = (syncFollowToYouTube to { viewModel.setSyncFollowToYouTube(it) }),
+                    // Writing to someone's YouTube account needs a session, so the row is dead
+                    // while signed out. Clearing the stored flag is NOT done from here: the reset
+                    // belongs to the logout itself (SettingsViewModel.setUsedAccount /
+                    // logOutAllYouTube), which runs whether or not Settings is ever opened.
+                    isEnable = loggedIn == DataStoreManager.TRUE,
+                )
+                SettingItem(
+                    title = stringResource(Res.string.send_back_listening_data_to_google),
+                    subtitle =
+                        stringResource(
+                            Res.string
+                                .upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in,
+                        ),
+                    smallSubtitle = true,
+                    switch = (sendData to { viewModel.setSendBackToGoogle(it) }),
+                )
+                SettingItem(
+                    title = stringResource(Res.string.keep_your_youtube_playlist_offline),
+                    subtitle = stringResource(Res.string.keep_your_youtube_playlist_offline_description),
+                    switch = (keepYoutubePlaylistOffline to { viewModel.setKeepYouTubePlaylistOffline(it) }),
+                )
+                /*
+                SettingItem(
+                    title = stringResource(Res.string.combine_local_and_youtube_liked_songs),
+                    subtitle = stringResource(Res.string.combine_local_and_youtube_liked_songs_description),
+                    switch = (combineLocalAndYouTubeLiked to { viewModel.setCombineLocalAndYouTubeLiked(it) })
+                )
+                 */
+            }
+        }
+        item(key = "youtube_quality") {
+            SettingGroup(title = "Streaming quality & downloads", scope = SettingsScope.YouTube) {
+                SettingItem(
+                    title = stringResource(Res.string.quality),
+                    subtitle = quality ?: "",
+                    smallSubtitle = true,
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.quality) },
+                                selectOne =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            QUALITY.items.map { item ->
+                                                (item.toString() == quality) to item.toString()
+                                            },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        viewModel.changeQuality(state.selectOne?.getSelected())
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.download_quality),
+                    subtitle = downloadQuality ?: "",
+                    smallSubtitle = true,
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.download_quality) },
+                                selectOne =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            QUALITY.items.map { item ->
+                                                (item.toString() == downloadQuality) to item.toString()
+                                            },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        state.selectOne?.getSelected()?.let { viewModel.setDownloadQuality(it) }
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.video_quality),
+                    subtitle = videoQuality ?: "",
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.video_quality) },
+                                selectOne =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            VIDEO_QUALITY.items.map { item ->
+                                                (item.toString() == videoQuality) to item.toString()
+                                            },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        viewModel.changeVideoQuality(state.selectOne?.getSelected() ?: "")
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.video_download_quality),
+                    subtitle = videoDownloadQuality ?: "",
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.video_download_quality) },
+                                selectOne =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            VIDEO_QUALITY.items.map { item ->
+                                                (item.toString() == videoDownloadQuality) to item.toString()
+                                            },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.change) } to { state ->
+                                        viewModel.setVideoDownloadQuality(state.selectOne?.getSelected() ?: "")
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.auto_download_liked_songs),
+                    subtitle = stringResource(Res.string.auto_download_liked_songs_description),
+                    smallSubtitle = true,
+                    switch = (autoDownloadLikedSongs to { viewModel.setAutoDownloadLikedSongs(it) }),
+                )
+                // Smart downloads are Android only.
+                if (getPlatform() == Platform.Android) {
+                    SettingItem(
+                        title = stringResource(Res.string.smart_downloads),
+                        subtitle =
+                            stringResource(
+                                if (localTrackingEnabled) {
+                                    Res.string.smart_downloads_description
+                                } else {
+                                    Res.string.smart_downloads_needs_local_tracking
+                                },
+                            ),
+                        smallSubtitle = true,
+                        switch = (smartDownloadsEnabled to { viewModel.setSmartDownloadsEnabled(it) }),
+                        // Songs are picked from local tracking, so it gates switching on. Switching off
+                        // stays possible without it, or the downloaded songs could not be cleared.
+                        isEnable = localTrackingEnabled || smartDownloadsEnabled,
+                    )
+                    if (smartDownloadsEnabled) {
+                        SettingItem(
+                            title = stringResource(Res.string.smart_downloads_size),
+                            subtitle = stringResource(Res.string.smart_downloads_size_value, smartDownloadsCount),
+                            smallSubtitle = true,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.smart_downloads_size) },
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect =
+                                                    listOf(25, 50, 100).map { count ->
+                                                        (count == smartDownloadsCount) to count.toString()
+                                                    },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                state.selectOne?.getSelected()?.toIntOrNull()?.let { viewModel.setSmartDownloadsCount(it) }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "spotify") {
+            SettingGroup(title = stringResource(Res.string.spotify), scope = SettingsScope.YouTube) {
+                SettingItem(
+                    // The title follows the state: a row that still reads "Log in" while logged in
+                    // gives no clue that tapping it signs you out.
+                    title =
+                        if (spotifyLoggedIn) {
+                            stringResource(Res.string.log_out_from_spotify)
+                        } else {
+                            stringResource(Res.string.log_in_to_spotify)
+                        },
+                    subtitle =
+                        if (spotifyLoggedIn) {
+                            stringResource(Res.string.logged_in)
+                        } else {
+                            stringResource(Res.string.intro_login_to_spotify)
+                        },
+                    onClick = {
+                        if (spotifyLoggedIn) {
+                            viewModel.confirmLogOut(
+                                confirmLabel = runBlocking { getString(Res.string.log_out_from_spotify) },
+                            ) { viewModel.setSpotifyLogIn(false) }
+                        } else {
+                            navController.navigate(SpotifyLoginDestination)
+                        }
+                    },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_spotify_lyrics),
+                    subtitle = stringResource(Res.string.spotify_lyrícs_info),
+                    switch = (spotifyLyrics to { viewModel.setSpotifyLyrics(it) }),
+                    isEnable = spotifyLoggedIn,
+                )
+                SettingItem(
+                    title = stringResource(Res.string.enable_canvas),
+                    subtitle = stringResource(Res.string.canvas_info),
+                    switch = (spotifyCanvas to { viewModel.setSpotifyCanvas(it) }),
+                    isEnable = spotifyLoggedIn,
+                )
+                // Sits with the canvas because it replaces it, but carries no isEnable: the two
+                // rows above need a Spotify session and this one needs no account at all, so
+                // gating it on spotifyLoggedIn would lock it away from the users it works for.
+                SettingItem(
+                    title = stringResource(Res.string.enable_animated_artwork),
+                    subtitle = stringResource(Res.string.animated_artwork_info),
+                    switch = (amAnimatedArtwork to { viewModel.setAMAnimatedArtwork(it) }),
+                )
+            }
+        }
+        item(key = "sponsor_block") {
+            SettingGroup(
+                title = stringResource(Res.string.sponsorBlock),
+                scope = SettingsScope.YouTube,
+                // The project's note sits under the card, where a grouped list keeps its explanations.
+                footer = {
+                    val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
+                    val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
+                    Text(
+                        buildAnnotatedString {
+                            append(beforeUrl)
+                            withLink(
+                                LinkAnnotation.Url(
+                                    "https://sponsor.ajay.app/",
+                                    TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
+                                ),
+                            ) {
+                                append("https://sponsor.ajay.app/")
+                            }
+                            append(afterUrl)
+                        },
+                        style = typo().bodySmall,
+                    )
+                },
+            ) {
+                SettingItem(
+                    title = stringResource(Res.string.enable_sponsor_block),
+                    subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
+                    switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
+                )
+                val listName =
+                    SponsorBlockType.toList().map { it.displayString() }
+                SettingItem(
+                    title = stringResource(Res.string.categories_sponsor_block),
+                    subtitle = stringResource(Res.string.what_segments_will_be_skipped),
+                    onClick = {
+                        viewModel.setAlertData(
+                            SettingAlertState(
+                                title = runBlocking { getString(Res.string.categories_sponsor_block) },
+                                multipleSelect =
+                                    SettingAlertState.SelectData(
+                                        listSelect =
+                                            listName
+                                                .mapIndexed { index, item ->
+                                                    (
+                                                        skipSegments?.contains(
+                                                            SponsorBlockType.toList().getOrNull(index)?.value,
+                                                        ) == true
+                                                    ) to item
+                                                }.also {
+                                                    Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
+                                                    Logger.w("SettingScreen", "SettingAlertState: $it")
+                                                },
+                                    ),
+                                confirm =
+                                    runBlocking { getString(Res.string.save) } to { state ->
+                                        viewModel.setSponsorBlockCategories(
+                                            state.multipleSelect
+                                                ?.getListSelected()
+                                                ?.map { selected ->
+                                                    listName.indexOf(selected)
+                                                }?.mapNotNull { s ->
+                                                    SponsorBlockType.toList().getOrNull(s).let {
+                                                        it?.value
+                                                    }
+                                                }?.toCollection(ArrayList()) ?: arrayListOf(),
+                                        )
+                                    },
+                                dismiss = runBlocking { getString(Res.string.cancel) },
+                            ),
+                        )
+                    },
+                    isEnable = enableSponsorBlock,
+                )
+            }
+        }
         item(key = "AI") {
             SettingGroup(title = stringResource(Res.string.ai)) {
                 SettingItem(
@@ -2310,57 +2194,8 @@ fun SettingScreen(
                 )
             }
         }
-        item(key = "spotify") {
-            SettingGroup(title = stringResource(Res.string.spotify), scope = SettingsScope.YouTube) {
-                SettingItem(
-                    // The title follows the state: a row that still reads "Log in" while logged in
-                    // gives no clue that tapping it signs you out.
-                    title =
-                        if (spotifyLoggedIn) {
-                            stringResource(Res.string.log_out_from_spotify)
-                        } else {
-                            stringResource(Res.string.log_in_to_spotify)
-                        },
-                    subtitle =
-                        if (spotifyLoggedIn) {
-                            stringResource(Res.string.logged_in)
-                        } else {
-                            stringResource(Res.string.intro_login_to_spotify)
-                        },
-                    onClick = {
-                        if (spotifyLoggedIn) {
-                            viewModel.confirmLogOut(
-                                confirmLabel = runBlocking { getString(Res.string.log_out_from_spotify) },
-                            ) { viewModel.setSpotifyLogIn(false) }
-                        } else {
-                            navController.navigate(SpotifyLoginDestination)
-                        }
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_spotify_lyrics),
-                    subtitle = stringResource(Res.string.spotify_lyrícs_info),
-                    switch = (spotifyLyrics to { viewModel.setSpotifyLyrics(it) }),
-                    isEnable = spotifyLoggedIn,
-                )
-                SettingItem(
-                    title = stringResource(Res.string.enable_canvas),
-                    subtitle = stringResource(Res.string.canvas_info),
-                    switch = (spotifyCanvas to { viewModel.setSpotifyCanvas(it) }),
-                    isEnable = spotifyLoggedIn,
-                )
-                // Sits with the canvas because it replaces it, but carries no isEnable: the two
-                // rows above need a Spotify session and this one needs no account at all, so
-                // gating it on spotifyLoggedIn would lock it away from the users it works for.
-                SettingItem(
-                    title = stringResource(Res.string.enable_animated_artwork),
-                    subtitle = stringResource(Res.string.animated_artwork_info),
-                    switch = (amAnimatedArtwork to { viewModel.setAMAnimatedArtwork(it) }),
-                )
-            }
-        }
         item(key = "discord") {
-            SettingGroup(title = stringResource(Res.string.discord_integration)) {
+            SettingGroup(title = "Discord") {
                 SettingItem(
                     title =
                         if (discordLoggedIn) {
@@ -2429,79 +2264,36 @@ fun SettingScreen(
                 }
             }
         }
-        item(key = "sponsor_block") {
-            SettingGroup(
-                title = stringResource(Res.string.sponsorBlock),
-                scope = SettingsScope.YouTube,
-                // The project's note sits under the card, where a grouped list keeps its explanations.
-                footer = {
-                    val beforeUrl = stringResource(Res.string.sponsor_block_intro).substringBefore("https://sponsor.ajay.app/")
-                    val afterUrl = stringResource(Res.string.sponsor_block_intro).substringAfter("https://sponsor.ajay.app/")
-                    Text(
-                        buildAnnotatedString {
-                            append(beforeUrl)
-                            withLink(
-                                LinkAnnotation.Url(
-                                    "https://sponsor.ajay.app/",
-                                    TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-                                ),
-                            ) {
-                                append("https://sponsor.ajay.app/")
-                            }
-                            append(afterUrl)
-                        },
-                        style = typo().bodySmall,
-                    )
-                },
-            ) {
+        // Deliberately not part of "storage" further down, which is Android-only: tracking and the
+        // rows it leaves behind exist on Desktop just the same. The switch that produces the history
+        // and the button that erases it belong together.
+        item(key = "listening_history") {
+            SettingGroup(title = stringResource(Res.string.listening_history)) {
                 SettingItem(
-                    title = stringResource(Res.string.enable_sponsor_block),
-                    subtitle = stringResource(Res.string.skip_sponsor_part_of_video),
-                    switch = (enableSponsorBlock to { viewModel.setSponsorBlockEnabled(it) }),
+                    title = stringResource(Res.string.local_tracking_title),
+                    subtitle = stringResource(Res.string.local_tracking_description),
+                    switch = (localTrackingEnabled to { viewModel.setLocalTrackingEnabled(it) }),
                 )
-                val listName =
-                    SponsorBlockType.toList().map { it.displayString() }
                 SettingItem(
-                    title = stringResource(Res.string.categories_sponsor_block),
-                    subtitle = stringResource(Res.string.what_segments_will_be_skipped),
+                    title = stringResource(Res.string.clear_listening_history),
+                    subtitle = stringResource(Res.string.clear_listening_history_description),
                     onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.categories_sponsor_block) },
-                                multipleSelect =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            listName
-                                                .mapIndexed { index, item ->
-                                                    (
-                                                        skipSegments?.contains(
-                                                            SponsorBlockType.toList().getOrNull(index)?.value,
-                                                        ) == true
-                                                    ) to item
-                                                }.also {
-                                                    Logger.w("SettingScreen", "SettingAlertState: $skipSegments")
-                                                    Logger.w("SettingScreen", "SettingAlertState: $it")
-                                                },
-                                    ),
+                        viewModel.setBasicAlertData(
+                            SettingBasicAlertState(
+                                title = runBlocking { getString(Res.string.clear_listening_history) },
+                                message =
+                                    runBlocking {
+                                        val confirm = getString(Res.string.clear_listening_history_confirm)
+                                        if (viewModel.librarySyncPaired) "$confirm\n\n${getString(Res.string.clear_listening_history_unpairs)}" else confirm
+                                    },
                                 confirm =
-                                    runBlocking { getString(Res.string.save) } to { state ->
-                                        viewModel.setSponsorBlockCategories(
-                                            state.multipleSelect
-                                                ?.getListSelected()
-                                                ?.map { selected ->
-                                                    listName.indexOf(selected)
-                                                }?.mapNotNull { s ->
-                                                    SponsorBlockType.toList().getOrNull(s).let {
-                                                        it?.value
-                                                    }
-                                                }?.toCollection(ArrayList()) ?: arrayListOf(),
-                                        )
+                                    runBlocking { getString(Res.string.clear) } to {
+                                        viewModel.clearListeningHistory()
                                     },
                                 dismiss = runBlocking { getString(Res.string.cancel) },
                             ),
                         )
                     },
-                    isEnable = enableSponsorBlock,
                 )
             }
         }
@@ -2812,9 +2604,55 @@ fun SettingScreen(
                 }
             }
         }
+        item(key = "devices") {
+            SettingGroup(
+                title = stringResource(Res.string.login_sync_section),
+            ) {
+                val syncPeer = librarySyncState.peers.firstOrNull()
+                SettingItem(
+                    title =
+                        stringResource(
+                            if (getPlatform() == Platform.Android) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
+                        ),
+                    subtitle =
+                        when {
+                            getPlatform() != Platform.Android -> stringResource(Res.string.login_sync_desktop_description)
+                            syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
+                            else -> stringResource(Res.string.login_sync_android_description)
+                        },
+                    onClick = { showLoginSyncDialog = true },
+                )
+                SettingItem(
+                    title = stringResource(Res.string.library_sync_title),
+                    subtitle =
+                        when {
+                            librarySyncState.problem == LibrarySyncProblem.WINDOWS_PUBLIC_NETWORK -> {
+                                stringResource(Res.string.library_sync_windows_public)
+                            }
+
+                            syncPeer == null -> {
+                                stringResource(
+                                    if (getPlatform() == Platform.Android) {
+                                        Res.string.library_sync_not_paired_android
+                                    } else {
+                                        Res.string.library_sync_not_paired_desktop
+                                    },
+                                )
+                            }
+
+                            else -> {
+                                val names = librarySyncState.peers.joinToString { it.name }
+                                librarySyncState.lastSyncAt?.let { stringResource(Res.string.library_sync_peer_synced, names, syncedAgo(it)) }
+                                    ?: stringResource(Res.string.library_sync_peer_not_synced, names)
+                            }
+                        },
+                    onClick = { showLibrarySyncDialog = true },
+                )
+            }
+        }
         item(key = "backup") {
             SettingGroup(
-                title = stringResource(Res.string.backup),
+                title = "Backup & restore",
                 footer = {
                     val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore("https://www.simpmusic.org/tools")
                     val afterUrl = stringResource(Res.string.import_data_intro).substringAfter("https://www.simpmusic.org/tools")
@@ -2976,8 +2814,178 @@ fun SettingScreen(
                 )
             }
         }
+        item(key = "network") {
+            SettingGroup(title = "Network") {
+                SettingItem(
+                    title = stringResource(Res.string.proxy),
+                    subtitle = stringResource(Res.string.proxy_description),
+                    switch = (usingProxy to { viewModel.setUsingProxy(it) }),
+                )
+                Crossfade(usingProxy) { it ->
+                    if (it) {
+                        Column {
+                            SettingItem(
+                                title = stringResource(Res.string.proxy_type),
+                                subtitle =
+                                    when (proxyType) {
+                                        DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> stringResource(Res.string.http)
+                                        DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> stringResource(Res.string.socks)
+                                    },
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.proxy_type) },
+                                            selectOne =
+                                                SettingAlertState.SelectData(
+                                                    listSelect =
+                                                        listOf(
+                                                            (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_HTTP) to
+                                                                runBlocking {
+                                                                    getString(
+                                                                        Res.string.http,
+                                                                    )
+                                                                },
+                                                            (proxyType == DataStoreManager.ProxyType.PROXY_TYPE_SOCKS) to
+                                                                runBlocking { getString(Res.string.socks) },
+                                                        ),
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    viewModel.setProxy(
+                                                        if (state.selectOne?.getSelected() == runBlocking { getString(Res.string.socks) }) {
+                                                            DataStoreManager.ProxyType.PROXY_TYPE_SOCKS
+                                                        } else {
+                                                            DataStoreManager.ProxyType.PROXY_TYPE_HTTP
+                                                        },
+                                                        proxyHost,
+                                                        proxyPort,
+                                                    )
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.proxy_host),
+                                subtitle = proxyHost,
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.proxy_host) },
+                                            message = runBlocking { getString(Res.string.proxy_host_message) },
+                                            textField =
+                                                SettingAlertState.TextFieldData(
+                                                    label = runBlocking { getString(Res.string.proxy_host) },
+                                                    value = proxyHost,
+                                                    verifyCodeBlock = {
+                                                        isValidProxyHost(it) to runBlocking { getString(Res.string.invalid_host) }
+                                                    },
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    viewModel.setProxy(
+                                                        proxyType,
+                                                        state.textField?.value ?: "",
+                                                        proxyPort,
+                                                    )
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.proxy_port),
+                                subtitle = proxyPort.toString(),
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.proxy_port) },
+                                            message = runBlocking { getString(Res.string.proxy_port_message) },
+                                            textField =
+                                                SettingAlertState.TextFieldData(
+                                                    label = runBlocking { getString(Res.string.proxy_port) },
+                                                    value = proxyPort.toString(),
+                                                    verifyCodeBlock = {
+                                                        (it.toIntOrNull() != null) to runBlocking { getString(Res.string.invalid_port) }
+                                                    },
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    viewModel.setProxy(
+                                                        proxyType,
+                                                        proxyHost,
+                                                        state.textField?.value?.toIntOrNull() ?: 0,
+                                                    )
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.proxy_username),
+                                subtitle = proxyUsername,
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.proxy_username) },
+                                            message = runBlocking { getString(Res.string.proxy_username_message) },
+                                            textField =
+                                                SettingAlertState.TextFieldData(
+                                                    label = runBlocking { getString(Res.string.proxy_username) },
+                                                    value = proxyUsername,
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    viewModel.setProxyCredentials(
+                                                        state.textField?.value ?: "",
+                                                        proxyPassword,
+                                                    )
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.proxy_password),
+                                subtitle =
+                                    if (proxyPassword.isEmpty()) {
+                                        ""
+                                    } else {
+                                        "\u2022".repeat(proxyPassword.length)
+                                    },
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.proxy_password) },
+                                            message = runBlocking { getString(Res.string.proxy_password_message) },
+                                            textField =
+                                                SettingAlertState.TextFieldData(
+                                                    label = runBlocking { getString(Res.string.proxy_password) },
+                                                    value = proxyPassword,
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    viewModel.setProxyCredentials(
+                                                        proxyUsername,
+                                                        state.textField?.value ?: "",
+                                                    )
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
         item(key = "about_us") {
-            SettingGroup(title = stringResource(Res.string.about_us)) {
+            SettingGroup(title = "About") {
                 SettingItem(
                     title = stringResource(Res.string.version),
                     subtitle = stringResource(Res.string.version_format, VersionManager.getVersionName()),
@@ -2991,80 +2999,26 @@ fun SettingScreen(
                     switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
                 )
                 SettingItem(
-                    title = stringResource(Res.string.update_channel),
-                    subtitle =
-                        if (updateChannel == DataStoreManager.FDROID) {
-                            "F-Droid"
-                        } else {
-                            "SimpMusic GitHub Release"
-                        },
-                    onClick = {
-                        viewModel.setAlertData(
-                            SettingAlertState(
-                                title = runBlocking { getString(Res.string.update_channel) },
-                                selectOne =
-                                    SettingAlertState.SelectData(
-                                        listSelect =
-                                            listOf(
-                                                (updateChannel == DataStoreManager.FDROID) to "F-Droid",
-                                                (updateChannel == DataStoreManager.GITHUB) to "SimpMusic GitHub Release",
-                                            ),
-                                    ),
-                                confirm =
-                                    runBlocking { getString(Res.string.change) } to { state ->
-                                        viewModel.setUpdateChannel(
-                                            when (state.selectOne?.getSelected()) {
-                                                "F-Droid" -> DataStoreManager.FDROID
-                                                "SimpMusic GitHub Release" -> DataStoreManager.GITHUB
-                                                else -> DataStoreManager.GITHUB
-                                            },
-                                        )
-                                    },
-                                dismiss = runBlocking { getString(Res.string.cancel) },
-                            ),
-                        )
-                    },
-                )
-                SettingItem(
                     title = stringResource(Res.string.check_for_update),
                     subtitle = checkForUpdateSubtitle,
                     onClick = {
                         sharedViewModel.checkForUpdate()
                     },
                 )
+                // Gunjan's own links; the projects it is built from keep their credit here and in
+                // the Version page's credits.
                 SettingItem(
-                    title = stringResource(Res.string.author),
-                    subtitle = stringResource(Res.string.maxrave_dev),
+                    title = "Source code",
+                    subtitle = "github.com/anshuly315/gunjan · GPL-3.0",
                     onClick = {
-                        uriHandler.openUri("https://github.com/maxrave-dev")
+                        uriHandler.openUri("https://github.com/anshuly315/gunjan")
                     },
                 )
                 SettingItem(
-                    title = stringResource(Res.string.follow_me_on_x),
-                    subtitle = "@maxrave_dev",
+                    title = "Built on",
+                    subtitle = "SimpMusic by maxrave-dev, with parts of erhu and Zenith",
                     onClick = {
-                        uriHandler.openUri("https://x.com/maxrave_dev")
-                    },
-                )
-                SettingItem(
-                    title = stringResource(Res.string.developer_blog),
-                    subtitle = stringResource(Res.string.developer_blog_tagline),
-                    onClick = {
-                        uriHandler.openUri("https://www.simpmusic.org/blogs")
-                    },
-                )
-                if (getPlatform() == Platform.Android) {
-                    SettingItem(
-                        title = stringResource(Res.string.blog_notification_title),
-                        subtitle = stringResource(Res.string.blog_notification_description),
-                        switch = (blogNotificationEnabled to { viewModel.setBlogNotificationEnabled(it) }),
-                    )
-                }
-                SettingItem(
-                    title = stringResource(Res.string.buy_me_a_coffee),
-                    subtitle = stringResource(Res.string.donation),
-                    onClick = {
-                        uriHandler.openUri("https://github.com/sponsors/maxrave-dev")
+                        uriHandler.openUri("https://github.com/maxrave-dev/SimpMusic")
                     },
                 )
                 SettingItem(
@@ -3077,7 +3031,7 @@ fun SettingScreen(
             }
         }
         item(key = "developer_option") {
-            SettingGroup(title = stringResource(Res.string.developer_option)) {
+            SettingGroup(title = "Developer") {
                 SettingItem(
                     title = stringResource(Res.string.app_log),
                     subtitle = stringResource(Res.string.app_log_description),

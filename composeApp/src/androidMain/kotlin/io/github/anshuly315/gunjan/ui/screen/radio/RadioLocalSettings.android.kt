@@ -27,34 +27,6 @@ actual fun RadioLocalSettingsGroup() {
     fun toast(m: String) = Toast.makeText(context, m, Toast.LENGTH_SHORT).show()
 
     SettingGroup(
-        title = "Radio",
-        scope = SettingsScope.Radio,
-        footer = { androidx.compose.material3.Text("Pinch any list to change how it looks. Stations are kept out of your listening history, Most played and Last.fm.") },
-    ) {
-        SettingItem(
-            title = "Show what's playing",
-            subtitle = "Show the song a station says is on air, read from the stream's own title tag",
-            switch = nowPlaying to { nowPlaying = it; store.showNowPlaying = it },
-        )
-        SettingItem(
-            title = "Clear radio history",
-            subtitle = "${history.size} recently played stations",
-            isEnable = history.isNotEmpty(),
-            onClick = { store.clearHistory(); toast("Radio history cleared") },
-        )
-        SettingItem(
-            title = "Show hidden stations again",
-            subtitle = "${hidden.size} hidden stations · ${favourites.size} favourites kept",
-            isEnable = hidden.isNotEmpty(),
-            onClick = { store.unhideAll(); toast("Hidden stations restored") },
-        )
-        SettingItem(
-            title = "Reset list layouts",
-            subtitle = "Stations, songs, albums, artists and playlists back to their default views",
-            onClick = { store.resetLayouts(); toast("Layouts reset. Reopen the tab to see it.") },
-        )
-    }
-    SettingGroup(
         title = "Local music",
         scope = SettingsScope.Local,
         footer = { androidx.compose.material3.Text("To fix one song's tags or cover, open it in the player, tap the three dots and choose Edit tags & artwork.") },
@@ -91,6 +63,34 @@ actual fun RadioLocalSettingsGroup() {
             title = "Reset play counts",
             subtitle = "Clear the counts behind Most played, Recently played and the smart mixes",
             onClick = { PlayStats(context).clear(); toast("Play counts reset") },
+        )
+    }
+    SettingGroup(
+        title = "Radio",
+        scope = SettingsScope.Radio,
+        footer = { androidx.compose.material3.Text("Pinch any list to change how it looks. Stations are kept out of your listening history, Most played and Last.fm.") },
+    ) {
+        SettingItem(
+            title = "Show what's playing",
+            subtitle = "Show the song a station says is on air, read from the stream's own title tag",
+            switch = nowPlaying to { nowPlaying = it; store.showNowPlaying = it },
+        )
+        SettingItem(
+            title = "Clear radio history",
+            subtitle = "${history.size} recently played stations",
+            isEnable = history.isNotEmpty(),
+            onClick = { store.clearHistory(); toast("Radio history cleared") },
+        )
+        SettingItem(
+            title = "Show hidden stations again",
+            subtitle = "${hidden.size} hidden stations · ${favourites.size} favourites kept",
+            isEnable = hidden.isNotEmpty(),
+            onClick = { store.unhideAll(); toast("Hidden stations restored") },
+        )
+        SettingItem(
+            title = "Reset list layouts",
+            subtitle = "Stations, songs, albums, artists and playlists back to their default views",
+            onClick = { store.resetLayouts(); toast("Layouts reset. Reopen the tab to see it.") },
         )
     }
 }

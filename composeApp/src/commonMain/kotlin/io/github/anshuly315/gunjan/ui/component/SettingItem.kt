@@ -173,10 +173,10 @@ fun SettingItem(
  */
 /** Which part of the app a settings group belongs to. */
 enum class SettingsScope(val label: String) {
-    General("General"),
-    YouTube("Home & accounts"),
-    Radio("Radio"),
     Local("Local"),
+    Radio("Radio"),
+    YouTube("YouTube"),
+    General("General"),
 }
 
 /** What the Settings screen is filtering by: the typed query and the chosen part of the app. */
@@ -191,7 +191,7 @@ internal class GroupSearch(val titleMatches: Boolean) {
 
 internal val LocalGroupSearch = compositionLocalOf<GroupSearch?> { null }
 
-/** The search box and the Home / Radio / Local filter at the top of Settings. */
+/** The search box and the Local / Radio / YouTube / General filter at the top of Settings. */
 @Composable
 fun SettingsSearchBar(modifier: Modifier = Modifier) {
     DisposableEffect(Unit) {

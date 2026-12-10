@@ -1194,6 +1194,9 @@ if (getPlatform() == Platform.Android) {
 - **Phone bar is Local, Radio, YouTube (2026-12-10)**: Mix and Library left the phone bar (`barTabs` in `LiquidGlassAppBottomNavigationBar.android.kt`) and are `IconChip`s (`ChipGroup.kt`) after Mood in the YouTube page header, which push them along as Mood opens; each navigates on top of Home, so Back returns there. Analytics stays in the bar while local tracking is on. Tablets' rail and the Desktop sidebar are unchanged.
 - **Phones in landscape keep the phone layout (2026-12-10)**: `isTabletLayout()` (App.kt) needs width ≥ 600dp AND, on Android, height ≥ 480dp; width alone gave a sideways phone the rail and the side-panel player. HomeScreen's wide check uses it too.
 
+- **Settings regrouped (2026-12-10, Gunjan fork)**: groups now run Appearance (app language, theme, colour, App look, background, font, animation speed, liquid glass), Now Playing (player and lyrics styles), Local music, Radio, Playback, Sound, Equalizer & effects, Lyrics (romanization moved here), YouTube, Streaming quality & downloads, Spotify, SponsorBlock, AI, Discord, Last.fm, Listening history, Storage, Devices, Backup & restore, Network (proxy, out of the old Content group), About, Developer. The filter chips are Local / Radio / YouTube / General. About lost SimpMusic's author, X, blog, blog-notification, donation and update-channel rows (updates always check Gunjan's GitHub) and gained Source code and Built on. The search bar's height now decides when the pinned toolbar appears.
+- **Local shortcuts are glass circles (2026-12-10)**: neutral at rest, filled with their own colour, glowing and squeezed while pressed (held 260 ms so a tap shows); icons are outlined at rest and filled when lit.
+
 ## 🔄 CLAUDE.md Auto-Update Rule (MANDATORY)
 
 After completing any of the following types of changes, the AI agent **MUST** update this CLAUDE.md file:
