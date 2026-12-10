@@ -936,6 +936,17 @@ class SharedViewModel(
         viewModelScope.launch { getAITranslationLyrics(videoId, lyrics) }
     }
 
+    /** Lyrics the listener picked by hand in Choose lyrics: shown, cached, then translated as usual. */
+    fun usePickedLyrics(
+        videoId: String,
+        lyrics: Lyrics,
+    ) {
+        updateLyrics(videoId, (timeline.value.total / 1000).toInt(), lyrics, false, LyricsProvider.LRCLIB)
+        insertLyrics(lyrics.toLyricsEntity(videoId))
+        _nowPlayingScreenData.update { it.copy(lyricsNotFound = false) }
+        viewModelScope.launch { getAITranslationLyrics(videoId, lyrics) }
+    }
+
     fun loadSharedMediaItem(videoId: String) {
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()

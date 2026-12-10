@@ -547,6 +547,29 @@ internal class LyricsCanvasRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    override fun searchLyricsCandidates(query: String): Flow<Resource<List<com.maxrave.domain.data.model.metadata.LyricsCandidate>>> =
+        flow {
+            simpMusicLyrics
+                .searchLrclibCandidates(query)
+                .onSuccess { found ->
+                    emit(
+                        Resource.Success(
+                            found.map { (record, lyrics) ->
+                                com.maxrave.domain.data.model.metadata.LyricsCandidate(
+                                    title = record.trackName ?: record.name,
+                                    artist = record.artistName.orEmpty(),
+                                    album = record.albumName.orEmpty(),
+                                    durationSeconds = record.duration.toInt(),
+                                    lyrics = lyrics.toLyrics(),
+                                )
+                            },
+                        ),
+                    )
+                }.onFailure {
+                    emit(Resource.Error<List<com.maxrave.domain.data.model.metadata.LyricsCandidate>>(it.message ?: "Search failed"))
+                }
+        }.flowOn(Dispatchers.IO)
+
     override fun getBetterLyrics(
         artist: String,
         track: String,

@@ -413,6 +413,7 @@ fun NowPlayingScreenContent(
     // can outlast the song, and Save must still go to this one; saveable, because a rotation or a
     // theme change recreates the activity mid-typing.
     var addLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var chooseLyricsFor by rememberSaveable { mutableStateOf<List<String>?>(null) }
 
     var showInfoBottomSheet by rememberSaveable {
         mutableStateOf(false)
@@ -853,6 +854,21 @@ fun NowPlayingScreenContent(
                     ?.let { song ->
                         { addLyricsFor = arrayListOf(song.videoId, song.title, song.artistName?.joinToString(", ").orEmpty()) }
                     },
+            onChooseLyrics =
+                nowPlayingState
+                    ?.songEntity
+                    ?.takeIf { com.maxrave.domain.data.radio.RadioStreams.isSong(it.videoId) }
+                    ?.let { song ->
+                        {
+                            chooseLyricsFor =
+                                arrayListOf(
+                                    song.videoId,
+                                    song.title,
+                                    song.artistName?.joinToString(", ").orEmpty(),
+                                    (song.durationSeconds.takeIf { it > 0 } ?: (timelineState.total / 1000).toInt()).toString(),
+                                )
+                        }
+                    },
             youTubeDislike =
                 when {
                     !isUserLoggedIn -> null
@@ -932,6 +948,16 @@ fun NowPlayingScreenContent(
                 initialDraft = commentDraft,
             )
         }
+    }
+
+    chooseLyricsFor?.let { (videoId, title, artist, seconds) ->
+        io.github.anshuly315.gunjan.ui.component.ChooseLyricsSheet(
+            songTitle = title,
+            artist = artist,
+            durationSeconds = seconds.toIntOrNull() ?: 0,
+            onPick = { lyrics -> sharedViewModel.usePickedLyrics(videoId, lyrics) },
+            onDismiss = { chooseLyricsFor = null },
+        )
     }
 
     addLyricsFor?.let { (videoId, title, artist) ->

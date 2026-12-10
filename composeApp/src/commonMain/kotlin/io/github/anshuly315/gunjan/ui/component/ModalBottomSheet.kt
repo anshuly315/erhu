@@ -204,6 +204,7 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import gunjan.composeapp.generated.resources.Res
 import gunjan.composeapp.generated.resources.add_lyrics
+import gunjan.composeapp.generated.resources.choose_lyrics
 import gunjan.composeapp.generated.resources.add_to_a_playlist
 import gunjan.composeapp.generated.resources.add_to_queue
 import gunjan.composeapp.generated.resources.add_to_queue_disabled_endless
@@ -1374,6 +1375,7 @@ fun NowPlayingBottomSheet(
     onRemoveFromCache: (() -> Unit)? = null,
     /** Set while the song playing has no lyrics: adds Add lyrics under Main Lyrics Provider. */
     onAddLyrics: (() -> Unit)? = null,
+    onChooseLyrics: (() -> Unit)? = null,
     /** Set by Now Playing: opens the one-file tag and artwork editor; shown only for phone files. */
     onEditLocalTags: ((trackId: String) -> Unit)? = null,
     /** Set when opened from a queue row: adds that row's move and delete actions at the top. */
@@ -1633,12 +1635,14 @@ fun NowPlayingBottomSheet(
             }
         val speedText = stringResource(Res.string.playback_speed_pitch)
         val addLyricsText = stringResource(Res.string.add_lyrics)
+        val chooseLyricsText = stringResource(Res.string.choose_lyrics)
         val rows =
             buildList {
                 add(LocalMenuRow(SimpIcons.AccessAlarm, sleepText) { if (sleepRunning) sleepTimerWarning = true else sleepTimer = true })
                 if (crossfadeEnabled != DataStoreManager.TRUE) {
                     add(LocalMenuRow(SimpIcons.Speed, speedText) { changePlaybackSpeedPitch = true })
                 }
+                if (onChooseLyrics != null) add(LocalMenuRow(SimpIcons.Lyrics, chooseLyricsText) { onChooseLyrics() })
                 if (onAddLyrics != null) add(LocalMenuRow(SimpIcons.Edit, addLyricsText) { onAddLyrics() })
             }
         if (localOpen) {
@@ -1934,6 +1938,15 @@ fun NowPlayingBottomSheet(
                             ) {
                                 mainLyricsProvider = true
                             }
+                        }
+                    }
+                    if (onChooseLyrics != null) {
+                        ActionButton(
+                            icon = SimpIcons.Lyrics,
+                            text = Res.string.choose_lyrics,
+                        ) {
+                            hideModalBottomSheet()
+                            onChooseLyrics()
                         }
                     }
                     if (onAddLyrics != null) {
