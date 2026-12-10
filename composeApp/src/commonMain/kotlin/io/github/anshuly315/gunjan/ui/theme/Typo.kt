@@ -24,7 +24,13 @@ import gunjan.composeapp.generated.resources.inter_display_semibold
 import gunjan.composeapp.generated.resources.poppins_medium
 
 @Composable
-fun fontFamily(look: AppLook = LocalAppLook.current): FontFamily =
+fun fontFamily(
+    look: AppLook = LocalAppLook.current,
+    font: AppFont = LocalAppFont.current,
+): FontFamily = appFontFamily(font) ?: lookFontFamily(look)
+
+@Composable
+private fun lookFontFamily(look: AppLook): FontFamily =
     when (look) {
         AppLook.GUNJAN ->
             FontFamily(
@@ -58,8 +64,9 @@ fun typo(
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
     forceDark: Boolean = LocalForceDarkText.current,
     look: AppLook = LocalAppLook.current,
+    font: AppFont = LocalAppFont.current,
 ): Typography {
-    val fontFamily = fontFamily(look)
+    val fontFamily = fontFamily(look, font)
 
     // Titles were pure white, everything else muted gray (#A8A8A8) in the old dark-only palette.
     // forceDark keeps that; otherwise both come from the scheme (theme-aware light/dark).

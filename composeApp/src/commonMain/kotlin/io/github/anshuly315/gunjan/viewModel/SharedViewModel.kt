@@ -2140,6 +2140,37 @@ class SharedViewModel(
         }
     }
 
+    /** Settings → User interface → Font (see [io.github.anshuly315.gunjan.ui.theme.AppFont]). */
+    fun getAppFont() =
+        dataStoreManager.getString(io.github.anshuly315.gunjan.ui.theme.AppFont.STORE_KEY).map {
+            io.github.anshuly315.gunjan.ui.theme.AppFont.fromKey(it)
+        }
+
+    fun setAppFont(font: io.github.anshuly315.gunjan.ui.theme.AppFont) {
+        viewModelScope.launch { dataStoreManager.putString(io.github.anshuly315.gunjan.ui.theme.AppFont.STORE_KEY, font.key) }
+    }
+
+    /** Settings → User interface → Glass look (see [io.github.anshuly315.gunjan.ui.theme.GlassLook]). */
+    fun getGlassLook() =
+        dataStoreManager.getString(io.github.anshuly315.gunjan.ui.theme.GlassLook.STORE_KEY).map {
+            io.github.anshuly315.gunjan.ui.theme.GlassLook.fromKey(it)
+        }
+
+    fun setGlassLook(look: io.github.anshuly315.gunjan.ui.theme.GlassLook) {
+        viewModelScope.launch { dataStoreManager.putString(io.github.anshuly315.gunjan.ui.theme.GlassLook.STORE_KEY, look.key) }
+    }
+
+    /** Settings → User interface → Animation speed (see [io.github.anshuly315.gunjan.ui.theme.MotionSpeed]). */
+    fun getMotionSpeed() =
+        dataStoreManager.getString(io.github.anshuly315.gunjan.ui.theme.MotionSpeed.STORE_KEY).map {
+            io.github.anshuly315.gunjan.ui.theme.MotionSpeed.fromKey(it)
+        }
+
+    fun setMotionSpeed(speed: io.github.anshuly315.gunjan.ui.theme.MotionSpeed) {
+        io.github.anshuly315.gunjan.ui.theme.AppMotionScale.speed = speed
+        viewModelScope.launch { dataStoreManager.putString(io.github.anshuly315.gunjan.ui.theme.MotionSpeed.STORE_KEY, speed.key) }
+    }
+
     fun getCustomThemeColor() = dataStoreManager.customThemeColor
 
     fun getNowPlayingStyle() = dataStoreManager.nowPlayingStyle

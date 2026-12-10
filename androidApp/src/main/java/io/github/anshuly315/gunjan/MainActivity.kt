@@ -17,6 +17,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
@@ -86,6 +88,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // "Follow system" animation speed picks up a change made in Developer options meanwhile.
+        io.github.anshuly315.gunjan.ui.theme.AppMotionScale.systemScale = systemAnimatorScale()
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
@@ -247,10 +251,29 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.getLocation()
 
+        // Animation speed (Settings → User interface): the window's recomposer runs on our own
+        // MotionDurationScale instead of the system's, so the setting reaches every Compose animation.
+        // Compose reads the scale from the recomposer's context; createLifecycleAwareWindowRecomposer
+        // keeps a scale passed in and only falls back to the system's when none is.
+        io.github.anshuly315.gunjan.ui.theme.AppMotionScale.systemScale = systemAnimatorScale()
+        window.decorView.compositionContext =
+            window.decorView.createLifecycleAwareWindowRecomposer(
+                io.github.anshuly315.gunjan.ui.theme.AppMotionScale,
+                lifecycle,
+            )
         setContent {
             App(viewModel)
         }
     }
+
+    private fun systemAnimatorScale(): Float =
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            )
+        }.getOrDefault(1f)
 
     override fun onDestroy() {
         val shouldStopMusicService = viewModel.shouldStopMusicService()

@@ -43,20 +43,23 @@ internal fun songPageGradient(
     )
 
 /**
- * Pure black for the dark theme: the page and every surface tier are pulled to black, keeping just
- * enough steps between the container tiers that cards, sheets and the tab bar still read as raised.
+ * Pure black for the dark theme, after Lede's AMOLED theme: the page, the plain surface and the
+ * lowest container are black, and each raised tier is the scheme's own tone pulled 55-75% toward
+ * black, so cards, sheets and the tab bar still read as raised and keep a trace of the theme colour.
  */
-internal fun ColorScheme.withAmoledSurfaces(): ColorScheme =
-    copy(
+internal fun ColorScheme.withAmoledSurfaces(): ColorScheme {
+    fun Color.toBlack(amount: Float) = lerp(this, Color.Black, amount)
+    return copy(
         background = Color.Black,
         surface = Color.Black,
         surfaceDim = Color.Black,
-        surfaceBright = Color(0xFF1E1E1E),
+        surfaceBright = surfaceBright.toBlack(0.55f),
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color(0xFF070707),
-        surfaceContainer = Color(0xFF0C0C0C),
-        surfaceContainerHigh = Color(0xFF141414),
-        surfaceContainerHighest = Color(0xFF1C1C1C),
-        surfaceVariant = Color(0xFF1C1C1C),
+        surfaceContainerLow = surfaceContainerLow.toBlack(0.75f),
+        surfaceContainer = surfaceContainer.toBlack(0.7f),
+        surfaceContainerHigh = surfaceContainerHigh.toBlack(0.62f),
+        surfaceContainerHighest = surfaceContainerHighest.toBlack(0.55f),
+        surfaceVariant = surfaceVariant.toBlack(0.55f),
         inverseOnSurface = Color.Black,
     )
+}

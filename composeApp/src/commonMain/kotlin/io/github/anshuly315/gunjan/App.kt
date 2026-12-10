@@ -525,9 +525,24 @@ fun App(
     val appLook by remember(viewModel) { viewModel.getAppLook() }.collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN)
     val appBackground by remember(viewModel) { viewModel.getAppBackground() }
         .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
+    // Lede's appearance options: font, glass look, animation speed, and the AMOLED tint on glass.
+    val appFont by remember(viewModel) { viewModel.getAppFont() }
+        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppFont.LOOK)
+    val glassLook by remember(viewModel) { viewModel.getGlassLook() }
+        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.GlassLook.LIQUID)
+    val motionSpeed by remember(viewModel) { viewModel.getMotionSpeed() }
+        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.MotionSpeed.SYSTEM)
+    androidx.compose.runtime.SideEffect {
+        io.github.anshuly315.gunjan.ui.component.GlassTuning.look = glassLook
+        io.github.anshuly315.gunjan.ui.component.GlassTuning.amoled =
+            appBackground == io.github.anshuly315.gunjan.ui.theme.AppBackground.AMOLED ||
+            themeMode == DataStoreManager.THEME_MODE_AMOLED
+        io.github.anshuly315.gunjan.ui.theme.AppMotionScale.speed = motionSpeed
+    }
     AppTheme(
         appLook = appLook,
         background = appBackground,
+        font = appFont,
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),

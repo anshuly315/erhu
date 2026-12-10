@@ -782,6 +782,7 @@ fun SettingScreen(
                             DataStoreManager.THEME_MODE_SYSTEM to stringResource(Res.string.theme_mode_system),
                             DataStoreManager.THEME_MODE_DARK to stringResource(Res.string.theme_mode_dark),
                             DataStoreManager.THEME_MODE_LIGHT to stringResource(Res.string.theme_mode_light),
+                            DataStoreManager.THEME_MODE_AMOLED to "AMOLED black · pure black, raised cards near-black",
                         )
                     SettingItem(
                         title = stringResource(Res.string.theme),
@@ -838,6 +839,62 @@ fun SettingScreen(
                             )
                         },
                     )
+                    // The whole app's typeface, after Lede's font setting (see AppFont).
+                    val appFont by remember { sharedViewModel.getAppFont() }
+                        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppFont.LOOK)
+                    val appFontLabels = io.github.anshuly315.gunjan.ui.theme.AppFont.entries.map { it to it.label }
+                    SettingItem(
+                        title = "Font",
+                        subtitle = appFont.label,
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = "Font",
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = appFontLabels.map { (it.first == appFont) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            appFontLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                sharedViewModel.setAppFont(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
+                    // After Lede's motion setting: speeds up or stops every animation (see AppMotionScale).
+                    if (getPlatform() == Platform.Android) {
+                        val motionSpeed by remember { sharedViewModel.getMotionSpeed() }
+                            .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.MotionSpeed.SYSTEM)
+                        val motionSpeedLabels = io.github.anshuly315.gunjan.ui.theme.MotionSpeed.entries.map { it to it.label }
+                        SettingItem(
+                            title = "Animation speed",
+                            subtitle = motionSpeed.label,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = "Animation speed",
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = motionSpeedLabels.map { (it.first == motionSpeed) to it.second },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                motionSpeedLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                    sharedViewModel.setMotionSpeed(it)
+                                                }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
+                    }
                     // What the main pages sit on (see AppBackground).
                     val appBackground by remember { sharedViewModel.getAppBackground() }
                         .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
@@ -1078,6 +1135,33 @@ fun SettingScreen(
                     )
                     // erhu's liquid-glass strength: how frosted every glass surface is, Radio and Local included.
                     if (enableLiquidGlass) {
+                        // After Lede's glass presets (see GlassLook).
+                        val glassLook by remember { sharedViewModel.getGlassLook() }
+                            .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.GlassLook.LIQUID)
+                        val glassLookLabels = io.github.anshuly315.gunjan.ui.theme.GlassLook.entries.map { it to it.label }
+                        SettingItem(
+                            title = "Glass look",
+                            subtitle = glassLook.label,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = "Glass look",
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = glassLookLabels.map { (it.first == glassLook) to it.second },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                glassLookLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                    sharedViewModel.setGlassLook(it)
+                                                }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
                         val stored by remember { sharedViewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
                         var strength by remember(stored) { androidx.compose.runtime.mutableFloatStateOf(stored) }
                         SettingItem(

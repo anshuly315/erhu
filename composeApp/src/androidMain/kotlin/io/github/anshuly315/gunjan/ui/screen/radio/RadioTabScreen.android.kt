@@ -52,7 +52,7 @@ internal fun ProvideRadioTheme(content: @Composable () -> Unit) {
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val dark = io.github.anshuly315.gunjan.ui.theme.LocalIsDarkTheme.current
     val glass = io.github.anshuly315.gunjan.ui.theme.LocalLiquidGlassEnabled.current
-    val strength = io.github.anshuly315.gunjan.ui.component.GlassTuning.strength
+    val strength = io.github.anshuly315.gunjan.ui.component.GlassTuning.radioStrength
     val gradient = io.github.anshuly315.gunjan.ui.theme.LocalPageGradient.current != null
     val theme =
         remember(scheme, dark, glass, strength, gradient) {

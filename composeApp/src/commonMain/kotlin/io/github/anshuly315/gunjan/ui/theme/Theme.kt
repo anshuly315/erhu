@@ -144,6 +144,7 @@ fun AppTheme(
     liquidGlassEnabled: Boolean = true,
     appLook: AppLook = AppLook.GUNJAN,
     background: AppBackground = AppBackground.PLAIN,
+    font: AppFont = AppFont.LOOK,
     content:
         @Composable()
         () -> Unit,
@@ -191,7 +192,8 @@ fun AppTheme(
             wallpaperScheme != null -> wallpaperScheme.primary
             else -> seedColor
         }
-    val amoled = background == AppBackground.AMOLED
+    // AMOLED black: Theme → AMOLED (always dark), or Background → AMOLED black while the theme is dark.
+    val amoled = background == AppBackground.AMOLED || themeMode == DataStoreManager.THEME_MODE_AMOLED
     val lookScheme =
         when {
             appLook == AppLook.ERHU && isDefaultColor -> erhuColorScheme(isDark)
@@ -229,10 +231,12 @@ fun AppTheme(
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalLiquidGlassEnabled provides liquidGlassEnabled,
                 LocalPageGradient provides pageGradient,
+                LocalAppFont provides font,
+                LocalAmoled provides (amoled && isDark),
                 content = content,
             )
         },
-        typography = typo(colorScheme, look = appLook),
+        typography = typo(colorScheme, look = appLook, font = font),
     )
 }
 

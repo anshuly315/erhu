@@ -1,5 +1,7 @@
 package io.github.anshuly315.gunjan.ui.component
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -190,7 +192,9 @@ internal fun FlatTabBar(
     modifier: Modifier = Modifier,
     collapsedContent: (@Composable () -> Unit)? = null,
 ) {
-    val capsuleColor = MaterialTheme.colorScheme.surfaceContainer
+    // AMOLED black (after Lede): a black bar that keeps its shadow and a hairline edge, so it still floats.
+    val amoled = io.github.anshuly315.gunjan.ui.theme.LocalAmoled.current
+    val capsuleColor = if (amoled) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     val indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val tabWidth = flatTabWidth(tabs.size, availableWidth)
     val fullWidth = tabWidth * tabs.size + CapsuleInset * 2
@@ -211,6 +215,7 @@ internal fun FlatTabBar(
             modifier
                 .height(FlatBarHeight)
                 .width(fullWidth)
+                .amoledFloat(amoled, RoundedCornerShape(FlatBarHeight / 2))
                 // Also what cuts the full-width tabs down to the surface while the bar is folding.
                 .clip(RoundedCornerShape(FlatBarHeight / 2))
                 .background(capsuleColor),
@@ -309,14 +314,18 @@ internal fun FlatSearchButton(
     modifier: Modifier = Modifier,
 ) {
     val lit = selected || searchSettings.showSettings
+    val amoled = io.github.anshuly315.gunjan.ui.theme.LocalAmoled.current
     Box(
         modifier =
             modifier
                 .size(FlatIndicatorHeight)
+                .amoledFloat(amoled, CircleShape)
                 .clip(CircleShape)
                 .background(
                     if (lit) {
                         MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else if (amoled) {
+                        Color.Black
                     } else {
                         MaterialTheme.colorScheme.surfaceContainer
                     },
@@ -594,3 +603,16 @@ fun AppNavigationRail(
         Spacer(Modifier.height(32.dp))
     }
 }
+
+/** AMOLED black: the black bar keeps a soft shadow and a hairline edge so it still floats over a black page. */
+private fun Modifier.amoledFloat(
+    amoled: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
+): Modifier =
+    if (!amoled) {
+        this
+    } else {
+        this
+            .shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .border(0.6.dp, Color.White.copy(alpha = 0.10f), shape)
+    }

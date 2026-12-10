@@ -299,7 +299,11 @@ fun Modifier.drawInteractiveGlass(
                 // top and bottom refraction never meet at the medial axis — that meeting point on
                 // a wide pill is what produced the dark horizontal seam. depthEffect is off to
                 // match the crisp Kyant demo look and avoid the radial discontinuity at the centre.
-                lens(size.minDimension / 4f + 2f.dp.toPx() * press, size.minDimension / 2f, false)
+                lens(
+                    (size.minDimension / 4f * GlassTuning.lensFactor + 2f.dp.toPx() * press).coerceAtMost(size.minDimension * 0.45f),
+                    size.minDimension / 2f,
+                    false,
+                )
             },
             onDrawBackdrop = { drawBackdrop ->
                 drawBackdrop()
@@ -308,7 +312,9 @@ fun Modifier.drawInteractiveGlass(
             onDrawSurface = {
                 // Stay "đục đen": darken more as the background brightens so the glass never washes
                 // out to white (shared by the bottom bar capsule, search FAB and detail-screen pills).
-                val darken = lerp(minScrim, maxScrim, ((luminance() - 0.3f) / 0.5f).coerceIn(0f, 1f)) * GlassTuning.tintFactor
+                val darken =
+                    (lerp(minScrim, maxScrim, ((luminance() - 0.3f) / 0.5f).coerceIn(0f, 1f)) * GlassTuning.tintFactor)
+                        .let { if (GlassTuning.amoled && isDark) it.coerceAtLeast(0.72f) else it }
                 drawRect((if (isDark) Color.Black else Color.White).copy(alpha = darken))
                 val press = interaction?.pressProgress ?: 0f
                 if (press > 0f) {
@@ -428,6 +434,16 @@ private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(pointerId: Point
 object GlassTuning {
     var strength by androidx.compose.runtime.mutableFloatStateOf(0.5f)
 
-    val blurFactor: Float get() = 0.4f + 1.2f * strength.coerceIn(0f, 1f)
-    val tintFactor: Float get() = 0.5f + strength.coerceIn(0f, 1f)
+    /** Settings > User interface > Glass look (after Lede's glass presets). */
+    var look by androidx.compose.runtime.mutableStateOf(io.github.anshuly315.gunjan.ui.theme.GlassLook.LIQUID)
+
+    /** AMOLED black: glass over a black page is tinted near-black so it reads as one with the page. */
+    var amoled by androidx.compose.runtime.mutableStateOf(false)
+
+    val blurFactor: Float get() = (0.4f + 1.2f * strength.coerceIn(0f, 1f)) * look.blur
+    val tintFactor: Float get() = (0.5f + strength.coerceIn(0f, 1f)) * look.tint
+    val lensFactor: Float get() = look.lens
+
+    /** The strength the Radio and Local glass (its own implementation) is given, with the look folded in. */
+    val radioStrength: Float get() = (strength * look.blur).coerceIn(0f, 1f)
 }
