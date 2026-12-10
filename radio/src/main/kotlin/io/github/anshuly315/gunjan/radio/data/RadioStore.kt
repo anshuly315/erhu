@@ -25,6 +25,36 @@ class RadioStore(
     private val _hidden = MutableStateFlow(prefs.getStringSet(KEY_HIDDEN, emptySet()).orEmpty())
     val hidden: StateFlow<Set<String>> = _hidden
 
+    private val _presets = MutableStateFlow(readPresets())
+
+    /** Eight numbered preset buttons, like a car radio. An empty slot is null. */
+    val presets: StateFlow<List<RadioStation?>> = _presets
+
+    private fun readPresets(): List<RadioStation?> =
+        runCatching {
+            val arr = JSONArray(prefs.getString(KEY_PRESETS, "[]"))
+            List(PRESET_SLOTS) { i ->
+                arr.optJSONObject(i)?.let { runCatching { RadioStation.fromJson(it) }.getOrNull() }
+            }
+        }.getOrDefault(List(PRESET_SLOTS) { null })
+
+    /** Puts [station] in [slot] (null empties it). A station sits in one slot only. */
+    fun setPreset(
+        slot: Int,
+        station: RadioStation?,
+    ) {
+        if (slot !in 0 until PRESET_SLOTS) return
+        val next =
+            _presets.value
+                .map { if (station != null && it?.uuid == station.uuid) null else it }
+                .toMutableList()
+                .also { it[slot] = station }
+        _presets.value = next
+        val arr = JSONArray()
+        next.forEach { arr.put(it?.toJson() ?: org.json.JSONObject.NULL) }
+        prefs.edit().putString(KEY_PRESETS, arr.toString()).apply()
+    }
+
     private fun readList(key: String): List<RadioStation> =
         runCatching {
             val arr = JSONArray(prefs.getString(key, "[]"))
@@ -100,11 +130,14 @@ class RadioStore(
         prefs.edit().putStringSet(KEY_HIDDEN, next).apply()
     }
 
-    private companion object {
-        const val KEY_FAV = "favourites"
-        const val KEY_HISTORY = "history"
-        const val KEY_HIDDEN = "hidden"
-        const val KEY_LAST = "last"
-        const val MAX_HISTORY = 100
+    companion object {
+        const val PRESET_SLOTS = 8
+
+        private const val KEY_FAV = "favourites"
+        private const val KEY_HISTORY = "history"
+        private const val KEY_HIDDEN = "hidden"
+        private const val KEY_LAST = "last"
+        private const val KEY_PRESETS = "presets"
+        private const val MAX_HISTORY = 100
     }
 }

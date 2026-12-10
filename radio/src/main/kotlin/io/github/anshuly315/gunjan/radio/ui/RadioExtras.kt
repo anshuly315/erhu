@@ -68,34 +68,6 @@ import io.github.anshuly315.gunjan.radio.data.RadioPlayer
 import io.github.anshuly315.gunjan.radio.data.RadioStation
 import io.github.anshuly315.gunjan.radio.data.RadioStore
 
-/** What the playing station says is on air, with a share button. Shown only while a station plays. */
-@Composable
-internal fun NowPlayingCard(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val store = remember { RadioStore(context) }
-    val station by RadioNow.station.collectAsState()
-    val s = station ?: return
-    var title by remember(s.uuid) { mutableStateOf<String?>(null) }
-    LaunchedEffect(s.uuid) {
-        while (true) {
-            if (store.showNowPlaying && !s.streamUrl.contains(".m3u8", true)) title = IcyReader.nowPlaying(s.streamUrl) ?: title
-            delay(20_000)
-        }
-    }
-    Row(
-        modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp)).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StationArt(s, Modifier.size(52.dp), 12.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("ON AIR · ${s.name}", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(title ?: "Live radio", color = Ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Text("⇪", color = Ink, fontSize = 22.sp, modifier = Modifier.clip(RoundedCornerShape(50)).clickable { shareStation(context, s) }.padding(10.dp))
-    }
-}
-
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
 
 /** Sleep timer and wake-up alarm. */

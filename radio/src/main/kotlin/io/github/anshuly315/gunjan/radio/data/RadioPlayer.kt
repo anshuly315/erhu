@@ -21,7 +21,7 @@ class RadioPlayer(
 ) {
     /** Re-registers saved stations so a restored queue can still play after the app restarts. */
     fun restoreRegistry() {
-        val all = store.favourites.value + store.history.value
+        val all = store.favourites.value + store.history.value + store.presets.value.filterNotNull()
         RadioStreams.registerAll(all.associate { RadioStreams.idFor(it.uuid) to it.streamUrl })
     }
 
@@ -47,6 +47,7 @@ class RadioPlayer(
                 continuation = null,
             ),
         )
+        RadioNow.queue.value = playable
         RadioNow.station.value = chosen
         handler.loadMediaItem(first, Config.PLAYLIST_CLICK, pos)
         store.addToHistory(chosen)
@@ -65,6 +66,7 @@ class RadioPlayer(
         PodcastUrls.remember(context, episodes.associate { it.trackId to it.url })
         val tracks = episodes.map { it.toTrack() }
         RadioNow.station.value = null
+        RadioNow.queue.value = emptyList()
         handler.setQueueData(
             QueueData.Data(
                 listTracks = tracks,

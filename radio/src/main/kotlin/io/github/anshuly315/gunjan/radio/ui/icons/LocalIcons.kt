@@ -2309,3 +2309,187 @@ internal val LocalIcons.Piano: ImageVector
   }
 
 private var _Piano: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.Pause: ImageVector
+  get() {
+    if (_Pause != null) {
+      return _Pause!!
+    }
+    _Pause =
+      ImageVector.Builder(
+          name = "Pause",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(16f, 19f)
+            quadToRelative(-0.82f, 0f, -1.41f, -0.59f)
+            reflectiveQuadTo(14f, 17f)
+            verticalLineTo(7f)
+            quadTo(14f, 6.18f, 14.59f, 5.59f)
+            reflectiveQuadTo(16f, 5f)
+            reflectiveQuadToRelative(1.41f, 0.59f)
+            quadTo(18f, 6.18f, 18f, 7f)
+            verticalLineTo(17f)
+            quadToRelative(0f, 0.82f, -0.59f, 1.41f)
+            reflectiveQuadTo(16f, 19f)
+            close()
+            moveTo(8f, 19f)
+            quadTo(7.18f, 19f, 6.59f, 18.41f)
+            reflectiveQuadTo(6f, 17f)
+            verticalLineTo(7f)
+            quadTo(6f, 6.18f, 6.59f, 5.59f)
+            reflectiveQuadTo(8f, 5f)
+            quadTo(8.83f, 5f, 9.41f, 5.59f)
+            quadTo(10f, 6.18f, 10f, 7f)
+            verticalLineTo(17f)
+            quadToRelative(0f, 0.82f, -0.59f, 1.41f)
+            quadTo(8.83f, 19f, 8f, 19f)
+            close()
+          }
+        }
+        .build()
+    return _Pause!!
+  }
+
+private var _Pause: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.SkipNext: ImageVector
+  get() {
+    if (_SkipNext != null) {
+      return _SkipNext!!
+    }
+    _SkipNext =
+      ImageVector.Builder(
+          name = "SkipNext",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(16.5f, 17f)
+            verticalLineTo(7f)
+            quadToRelative(0f, -0.43f, 0.29f, -0.71f)
+            reflectiveQuadTo(17.5f, 6f)
+            reflectiveQuadToRelative(0.71f, 0.29f)
+            reflectiveQuadTo(18.5f, 7f)
+            verticalLineTo(17f)
+            quadToRelative(0f, 0.43f, -0.29f, 0.71f)
+            reflectiveQuadTo(17.5f, 18f)
+            reflectiveQuadTo(16.79f, 17.71f)
+            quadTo(16.5f, 17.43f, 16.5f, 17f)
+            close()
+            moveTo(5.5f, 16.13f)
+            verticalLineTo(7.88f)
+            quadTo(5.5f, 7.43f, 5.8f, 7.15f)
+            quadTo(6.1f, 6.88f, 6.5f, 6.88f)
+            quadToRelative(0.13f, 0f, 0.28f, 0.02f)
+            quadTo(6.93f, 6.93f, 7.05f, 7.02f)
+            lineToRelative(6.2f, 4.15f)
+            quadToRelative(0.23f, 0.15f, 0.34f, 0.36f)
+            reflectiveQuadTo(13.7f, 12f)
+            reflectiveQuadToRelative(-0.11f, 0.46f)
+            quadToRelative(-0.11f, 0.21f, -0.34f, 0.36f)
+            lineToRelative(-6.2f, 4.15f)
+            quadTo(6.93f, 17.08f, 6.78f, 17.1f)
+            reflectiveQuadTo(6.5f, 17.13f)
+            quadToRelative(-0.4f, 0f, -0.7f, -0.27f)
+            reflectiveQuadTo(5.5f, 16.13f)
+            close()
+          }
+        }
+        .build()
+    return _SkipNext!!
+  }
+
+private var _SkipNext: ImageVector? = null
+
+@Suppress("CheckReturnValue")
+internal val LocalIcons.SkipPrevious: ImageVector
+  get() {
+    if (_SkipPrevious != null) {
+      return _SkipPrevious!!
+    }
+    _SkipPrevious =
+      ImageVector.Builder(
+          name = "SkipPrevious",
+          defaultWidth = 24.dp,
+          defaultHeight = 24.dp,
+          viewportWidth = 24f,
+          viewportHeight = 24f,
+        )
+        .apply {
+          path(
+            fill = SolidColor(Color.Black),
+            fillAlpha = 1f,
+            stroke = null,
+            strokeAlpha = 1f,
+            strokeLineWidth = 1f,
+            strokeLineCap = StrokeCap.Butt,
+            strokeLineJoin = StrokeJoin.Bevel,
+            strokeLineMiter = 1f,
+            pathFillType = PathFillType.Companion.NonZero,
+          ) {
+            moveTo(5.5f, 17f)
+            verticalLineTo(7f)
+            quadTo(5.5f, 6.57f, 5.79f, 6.29f)
+            reflectiveQuadTo(6.5f, 6f)
+            reflectiveQuadTo(7.21f, 6.29f)
+            reflectiveQuadTo(7.5f, 7f)
+            verticalLineTo(17f)
+            quadToRelative(0f, 0.43f, -0.29f, 0.71f)
+            reflectiveQuadTo(6.5f, 18f)
+            quadTo(6.08f, 18f, 5.79f, 17.71f)
+            quadTo(5.5f, 17.43f, 5.5f, 17f)
+            close()
+            moveTo(16.95f, 16.98f)
+            lineToRelative(-6.2f, -4.15f)
+            quadTo(10.53f, 12.68f, 10.41f, 12.46f)
+            reflectiveQuadTo(10.3f, 12f)
+            reflectiveQuadToRelative(0.11f, -0.46f)
+            reflectiveQuadToRelative(0.34f, -0.36f)
+            lineToRelative(6.2f, -4.15f)
+            quadTo(17.08f, 6.93f, 17.23f, 6.9f)
+            quadTo(17.38f, 6.88f, 17.5f, 6.88f)
+            quadToRelative(0.4f, 0f, 0.7f, 0.27f)
+            quadToRelative(0.3f, 0.28f, 0.3f, 0.73f)
+            verticalLineToRelative(8.25f)
+            quadToRelative(0f, 0.45f, -0.3f, 0.73f)
+            reflectiveQuadToRelative(-0.7f, 0.27f)
+            quadToRelative(-0.13f, 0f, -0.27f, -0.02f)
+            reflectiveQuadTo(16.95f, 16.98f)
+            close()
+          }
+        }
+        .build()
+    return _SkipPrevious!!
+  }
+
+private var _SkipPrevious: ImageVector? = null

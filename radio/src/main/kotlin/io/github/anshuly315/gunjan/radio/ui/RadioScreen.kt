@@ -280,7 +280,7 @@ private fun HomePage(
                     RandomButton { playRandom(scope, api, player) }
                 }
                 Spacer(Modifier.height(12.dp))
-                NowPlayingCard()
+                NowPlayingCard(player.handler, store)
                 Spacer(Modifier.height(12.dp))
                 SearchBox(query, { query = it }) {
                     if (query.isNotBlank()) open(Page.Stations("\"$query\"") { api.search(query.trim()) })
@@ -301,6 +301,8 @@ private fun HomePage(
                     item { Chip("All stations", false) { open(Page.Stations("All stations") { api.popular(1000) }) } }
                 }
             }
+            Spacer(Modifier.height(18.dp))
+            PresetRow(store, player)
             Spacer(Modifier.height(20.dp))
         }
         if (history.isNotEmpty()) {
