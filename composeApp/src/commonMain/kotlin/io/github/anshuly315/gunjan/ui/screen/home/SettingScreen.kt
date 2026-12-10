@@ -1091,6 +1091,8 @@ fun SettingScreen(
                             },
                         )
                     }
+                    // Poweramp-style player gestures: what a double tap and a long press on the open player do.
+                    io.github.anshuly315.gunjan.ui.screen.player.PlayerGestureSettings()
                 }
             }
         }

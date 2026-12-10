@@ -1001,37 +1001,39 @@ fun NowPlayingScreenContent(
         )
     }
 
-    when (nowPlayingStyle) {
-        DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
-            NowPlayingContentM3Expressive(
-                state = state,
-                actions = actions,
-            )
+    PlayerGestureLayer(actions = actions) {
+        when (nowPlayingStyle) {
+            DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
+                NowPlayingContentM3Expressive(
+                    state = state,
+                    actions = actions,
+                )
 
-        DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC ->
-            NowPlayingContentAppleMusic(
-                state = state,
-                actions = actions,
-            )
+            DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC ->
+                NowPlayingContentAppleMusic(
+                    state = state,
+                    actions = actions,
+                )
 
-        DataStoreManager.NOW_PLAYING_STYLE_SOUNDCLOUD ->
-            NowPlayingContentSoundCloud(
-                state = state,
-                actions = actions,
-            )
+            DataStoreManager.NOW_PLAYING_STYLE_SOUNDCLOUD ->
+                NowPlayingContentSoundCloud(
+                    state = state,
+                    actions = actions,
+                )
 
-        DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS ->
-            // "Cards": the Apple Music page with erhu's song cards where the cover was.
-            NowPlayingContentAppleMusic(state = state, actions = actions, cards = true)
+            DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS ->
+                // "Cards": the Apple Music page with erhu's song cards where the cover was.
+                NowPlayingContentAppleMusic(state = state, actions = actions, cards = true)
 
-        DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS ->
-            // The old separate Glass style: the same player, starting on the blurred artwork.
-            NowPlayingContentAppleMusic(state = state, actions = actions, cards = true, glassCardsByDefault = true)
+            DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS ->
+                // The old separate Glass style: the same player, starting on the blurred artwork.
+                NowPlayingContentAppleMusic(state = state, actions = actions, cards = true, glassCardsByDefault = true)
 
-        else ->
-            NowPlayingContentSpotify(
-                state = state,
-                actions = actions,
-            )
+            else ->
+                NowPlayingContentSpotify(
+                    state = state,
+                    actions = actions,
+                )
+        }
     }
 }
