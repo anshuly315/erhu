@@ -77,7 +77,7 @@ import kotlin.reflect.KClass
  */
 @Composable
 fun AppBottomNavigationBar(
-    startDestination: Any = HomeDestination,
+    startDestination: Any = LocalDestination,
     navController: NavController,
     showAnalyticsTab: Boolean = false,
     showMixForYouTab: Boolean = false,
@@ -89,9 +89,9 @@ fun AppBottomNavigationBar(
     // stable whether or not those tabs are present.
     val bottomNavScreens =
         listOfNotNull(
-            BottomNavScreen.Home,
-            BottomNavScreen.Radio,
             BottomNavScreen.Local,
+            BottomNavScreen.Radio,
+            BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
@@ -107,7 +107,7 @@ fun AppBottomNavigationBar(
                 is MixForYouDestination -> BottomNavScreen.MixForYou.ordinal
                 is RadioDestination -> BottomNavScreen.Radio.ordinal
                 is LocalDestination -> BottomNavScreen.Local.ordinal
-                else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
+                else -> BottomNavScreen.Local.ordinal // Default to Local (Gunjan's first tab)
             },
         )
     }
@@ -118,7 +118,7 @@ fun AppBottomNavigationBar(
         if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
-            selectedIndex = BottomNavScreen.Home.ordinal
+            selectedIndex = BottomNavScreen.Local.ordinal
         }
     }
     val selectTab: (BottomNavScreen) -> Unit = { screen ->
@@ -496,7 +496,7 @@ internal fun Modifier.foldedCircle(fullWidth: Dp): Modifier =
 
 @Composable
 fun AppNavigationRail(
-    startDestination: Any = HomeDestination,
+    startDestination: Any = LocalDestination,
     navController: NavController,
     showAnalyticsTab: Boolean = false,
     showMixForYouTab: Boolean = false,
@@ -506,9 +506,9 @@ fun AppNavigationRail(
     // See the note in AppBottomNavigationBar: `ordinal` is the tab's identity, not its position.
     val bottomNavScreens =
         listOfNotNull(
-            BottomNavScreen.Home,
-            BottomNavScreen.Radio,
             BottomNavScreen.Local,
+            BottomNavScreen.Radio,
+            BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
@@ -524,7 +524,7 @@ fun AppNavigationRail(
                 is MixForYouDestination -> BottomNavScreen.MixForYou.ordinal
                 is RadioDestination -> BottomNavScreen.Radio.ordinal
                 is LocalDestination -> BottomNavScreen.Local.ordinal
-                else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
+                else -> BottomNavScreen.Local.ordinal // Default to Local (Gunjan's first tab)
             },
         )
     }
@@ -535,7 +535,7 @@ fun AppNavigationRail(
         if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
-            selectedIndex = BottomNavScreen.Home.ordinal
+            selectedIndex = BottomNavScreen.Local.ordinal
         }
     }
     // Transparent, not the default `surface`: the rail sits on the Desktop window (pure black/white)

@@ -92,6 +92,7 @@ import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.library.LocalDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
@@ -483,7 +484,7 @@ fun App(
                 it.hasRoute(AnalyticsDestination::class)
             } == true
         ) {
-            navController.navigate(HomeDestination) {
+            navController.navigate(LocalDestination) {
                 popUpTo(navController.graph.startDestinationId) {
                     saveState = true
                 }
@@ -500,7 +501,7 @@ fun App(
                 it.hasRoute(MixForYouDestination::class)
             } == true
         ) {
-            navController.navigate(HomeDestination) {
+            navController.navigate(LocalDestination) {
                 popUpTo(navController.graph.startDestinationId) {
                     saveState = true
                 }

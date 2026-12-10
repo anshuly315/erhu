@@ -119,9 +119,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val bottomNavScreens =
         listOfNotNull(
-            BottomNavScreen.Home,
-            BottomNavScreen.Radio,
             BottomNavScreen.Local,
+            BottomNavScreen.Radio,
+            BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
@@ -130,9 +130,9 @@ actual fun LiquidGlassAppBottomNavigationBar(
     // Tabs shown in the sliding bar (Apple Music style); Search lives in its own FAB.
     val barTabs =
         listOfNotNull(
-            BottomNavScreen.Home,
-            BottomNavScreen.Radio,
             BottomNavScreen.Local,
+            BottomNavScreen.Radio,
+            BottomNavScreen.Home,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
             BottomNavScreen.Library,
@@ -147,7 +147,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
                 is MixForYouDestination -> BottomNavScreen.MixForYou.ordinal
                 is RadioDestination -> BottomNavScreen.Radio.ordinal
                 is LocalDestination -> BottomNavScreen.Local.ordinal
-                else -> BottomNavScreen.Home.ordinal // Default to Home if not recognized
+                else -> BottomNavScreen.Local.ordinal // Default to Local (Gunjan's first tab)
             },
         )
     }
@@ -158,7 +158,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
         if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
-            selectedIndex = BottomNavScreen.Home.ordinal
+            selectedIndex = BottomNavScreen.Local.ordinal
         }
     }
     var isExpanded by rememberSaveable {
@@ -238,7 +238,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
 
     // The folded bar is one circle holding the selected tab; tapping it opens the bar again.
     val collapsedCircle: @Composable () -> Unit = {
-        val selectedScreen = bottomNavScreens.find { it.ordinal == selectedIndex } ?: BottomNavScreen.Home
+        val selectedScreen = bottomNavScreens.find { it.ordinal == selectedIndex } ?: BottomNavScreen.Local
         Box(
             modifier = Modifier.fillMaxSize().clickable(enabled = !isExpanded) { isExpanded = true },
             contentAlignment = Alignment.Center,

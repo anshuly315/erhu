@@ -23,7 +23,7 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import org.jetbrains.compose.resources.StringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.analytics
-import simpmusic.composeapp.generated.resources.home
+import simpmusic.composeapp.generated.resources.youtube_music_tab
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.mix
 import simpmusic.composeapp.generated.resources.radio
@@ -33,7 +33,7 @@ import kotlin.reflect.KClass
 
 @Composable
 expect fun LiquidGlassAppBottomNavigationBar(
-    startDestination: Any = HomeDestination,
+    startDestination: Any = LocalDestination,
     navController: NavController,
     backdrop: PlatformBackdrop,
     viewModel: SharedViewModel,
@@ -55,7 +55,9 @@ sealed class BottomNavScreen(
     data object Home : BottomNavScreen(
         ordinal = 0,
         destination = HomeDestination,
-        title = Res.string.home,
+        // Gunjan: the YouTube Music page is the third tab (after Local and Radio), so it is
+        // labelled for what it is rather than "Home".
+        title = Res.string.youtube_music_tab,
         icon = {
             Icon(
                 SimpIcons.Home,
