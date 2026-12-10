@@ -300,6 +300,9 @@ fun NowPlayingContentAppleMusic(
                     )
 
                 AppleMusicView.LYRICS ->
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.LocalAppleMusicCards provides cards,
+                    ) {
                     AppleMusicLyricsView(
                         state = state,
                         actions = actions,
@@ -312,8 +315,12 @@ fun NowPlayingContentAppleMusic(
                         outputName = outputName,
                         onOpenOutput = openOutput,
                     )
+                    }
 
                 AppleMusicView.QUEUE ->
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        io.github.anshuly315.gunjan.ui.screen.player.content.applemusic.LocalAppleMusicCards provides cards,
+                    ) {
                     AppleMusicQueueView(
                         state = state,
                         actions = actions,
@@ -326,6 +333,7 @@ fun NowPlayingContentAppleMusic(
                         outputName = outputName,
                         onOpenOutput = openOutput,
                     )
+                    }
             }
         }
 

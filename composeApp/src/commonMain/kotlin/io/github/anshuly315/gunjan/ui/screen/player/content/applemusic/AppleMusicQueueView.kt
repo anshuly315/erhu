@@ -2,6 +2,7 @@
 
 package io.github.anshuly315.gunjan.ui.screen.player.content.applemusic
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -115,7 +116,18 @@ internal fun AppleMusicQueueView(
     // removeMediaItem/getUnshuffledIndex, which all treat their index argument as "current
     // shuffle/display order", i.e. exactly artworkQueue's own order. `offset` converts a position
     // within this UPCOMING-ONLY sublist back to that absolute space.
-    val offset = state.currentOrderIndex + 1
+    // Cards player: the next three songs are a fanned deck of cards above the list, and the list
+    // carries on after them. Everything below counts from the end of the deck.
+    val cardsMode = LocalAppleMusicCards.current
+    val deck =
+        remember(state.artworkQueue, state.currentOrderIndex, cardsMode) {
+            if (!cardsMode || state.currentOrderIndex < 0) {
+                emptyList()
+            } else {
+                state.artworkQueue.withIndex().drop(state.currentOrderIndex + 1).take(3)
+            }
+        }
+    val offset = state.currentOrderIndex + 1 + deck.size
     // withIndex() BEFORE drop(), so every row carries the index it had in the full queue.
     //
     // This used to be a plain drop() with `offset + localIndex` added back at click time, and that
@@ -170,6 +182,9 @@ internal fun AppleMusicQueueView(
             activePillContent = activePillContent,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        if (deck.isNotEmpty()) {
+            UpNextCardDeck(deck = deck, typography = typography, onPlay = actions.onSeekToQueueIndex)
+        }
 
         val lazyListState = rememberLazyListState()
         // rememberDragDropState stores this lambda in remember(lazyListState), so it is frozen at
@@ -466,3 +481,49 @@ private fun AppleMusicContinuePlayingHeader(
 // once so the two can never drift apart.
 private val QUEUE_TOP_FADE = 24.dp
 private val QUEUE_BOTTOM_FADE = 48.dp
+
+
+/**
+ * The next songs as a fanned deck of erhu cards (the Cards player's queue): the first card in
+ * front, the others turned and tucked behind it. Tapping a card plays that song.
+ */
+@Composable
+private fun UpNextCardDeck(
+    deck: List<IndexedValue<com.maxrave.domain.data.model.browse.album.Track>>,
+    typography: AppleMusicTypography,
+    onPlay: (Int) -> Unit,
+) {
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().height(150.dp),
+            contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+        ) {
+            // Drawn back to front so the next song's card lands on top.
+            deck.withIndex().reversed().forEach { (depth, item) ->
+                val url = item.value.thumbnails?.lastOrNull()?.url
+                SongCardThumb(
+                    url = url,
+                    corner = 16.dp,
+                    modifier =
+                        Modifier
+                            .padding(start = (depth * 78).dp)
+                            .size(136.dp)
+                            .graphicsLayer {
+                                val k = 1f - 0.08f * depth
+                                scaleX = k
+                                scaleY = k
+                                rotationZ = 5f * depth
+                                alpha = 1f - 0.12f * depth
+                            }.clickable { onPlay(item.index) },
+                )
+            }
+        }
+        Text(
+            text = "Tap a card to play it",
+            style = typography.compactArtist,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}

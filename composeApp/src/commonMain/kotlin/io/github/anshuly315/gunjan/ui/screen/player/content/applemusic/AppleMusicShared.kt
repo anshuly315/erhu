@@ -1,5 +1,7 @@
 package io.github.anshuly315.gunjan.ui.screen.player.content.applemusic
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -430,6 +432,17 @@ internal fun AppleMusicCompactHeader(
             AppleMusicFloatingCircleButton(icon = SimpIcons.ArrowBackIosNew, onClick = onBack)
             Spacer(modifier = Modifier.width(12.dp))
         }
+        if (LocalAppleMusicCards.current) {
+            // Cards player: the header's artwork is a tiny card stack, the next song's card
+            // peeking out behind the current one, so what comes next stays in sight.
+            val nextUrl =
+                state.artworkQueue
+                    .getOrNull(state.currentOrderIndex + 1)
+                    ?.thumbnails
+                    ?.lastOrNull()
+                    ?.url
+            MiniCardStack(frontUrl = state.screenData.thumbnailURL, backUrl = nextUrl)
+        } else {
         AsyncImage(
             model =
                 ImageRequest
@@ -444,6 +457,7 @@ internal fun AppleMusicCompactHeader(
             contentDescription = null,
             modifier = Modifier.size(55.dp).clip(ArtworkShape),
         )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             // Ellipsis, not marquee: a marquee in this narrow header scrolls constantly and
@@ -1181,5 +1195,63 @@ private fun AppleMusicOutputChipRow(
                 )
             }
         }
+    }
+}
+
+
+/** True inside the Cards player, so its Lyrics and Queue pages draw cards where a cover would be. */
+internal val LocalAppleMusicCards = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** One small song card: rounded artwork with erhu's hairline rim and a soft drop. */
+@Composable
+internal fun SongCardThumb(
+    url: String?,
+    modifier: Modifier = Modifier,
+    corner: androidx.compose.ui.unit.Dp = 10.dp,
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(corner)
+    AsyncImage(
+        model =
+            ImageRequest
+                .Builder(LocalPlatformContext.current)
+                .data(url)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .diskCacheKey(url)
+                .crossfade(300)
+                .build(),
+        placeholder = rememberHolderPainter(),
+        error = rememberHolderPainter(),
+        contentDescription = null,
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        modifier =
+            modifier
+                .shadow(8.dp, shape)
+                .clip(shape)
+                .border(0.75.dp, Color.White.copy(alpha = 0.28f), shape),
+    )
+}
+
+/** The compact header's artwork as two stacked cards: the next song behind, the current in front. */
+@Composable
+private fun MiniCardStack(
+    frontUrl: String?,
+    backUrl: String?,
+) {
+    Box(modifier = Modifier.size(width = 64.dp, height = 58.dp), contentAlignment = Alignment.CenterStart) {
+        if (backUrl != null) {
+            SongCardThumb(
+                url = backUrl,
+                corner = 9.dp,
+                modifier =
+                    Modifier
+                        .padding(start = 12.dp)
+                        .size(48.dp)
+                        .graphicsLayer {
+                            rotationZ = 7f
+                            alpha = 0.72f
+                        },
+            )
+        }
+        SongCardThumb(url = frontUrl, corner = 10.dp, modifier = Modifier.size(54.dp))
     }
 }
