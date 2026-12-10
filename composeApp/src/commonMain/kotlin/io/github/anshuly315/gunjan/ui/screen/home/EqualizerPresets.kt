@@ -102,3 +102,36 @@ fun autoEqLabelFor(
     val matches = bandsDb.indices.all { i -> abs(saved.getOrElse(i) { 0f } - bandsDb[i]) < 0.01f }
     return label.takeIf { matches }
 }
+
+/** The DataStore string holding presets the user saved, one per line. */
+const val USER_EQ_PRESETS_KEY = "eq_user_presets"
+
+/** A curve the user saved under a name of their own, preamp included (it is theirs too). */
+data class UserEqPreset(
+    val name: String,
+    val bandsDb: List<Float>,
+    val preampDb: Float,
+) {
+    fun matches(
+        bands: List<Float>,
+        preamp: Float,
+    ): Boolean =
+        abs(preampDb - preamp) < 0.01f &&
+            bandsDb.indices.all { i -> abs(bandsDb[i] - bands.getOrElse(i) { 0f }) < 0.01f }
+}
+
+/** `name<TAB>g1,…,g10<TAB>preamp` per line. A malformed line is dropped rather than failing all. */
+fun decodeUserEqPresets(raw: String?): List<UserEqPreset> =
+    raw.orEmpty().lines().mapNotNull { line ->
+        val parts = line.split('\t')
+        if (parts.size != 3 || parts[0].isBlank()) return@mapNotNull null
+        val bands = parts[1].split(',').map { it.toFloatOrNull() ?: return@mapNotNull null }
+        if (bands.size != 10) return@mapNotNull null
+        UserEqPreset(parts[0], bands, parts[2].toFloatOrNull() ?: 0f)
+    }
+
+fun encodeUserEqPresets(presets: List<UserEqPreset>): String =
+    presets.joinToString("\n") { p ->
+        val name = p.name.replace('\t', ' ').replace('\n', ' ').trim()
+        "$name\t${p.bandsDb.joinToString(",")}\t${p.preampDb}"
+    }

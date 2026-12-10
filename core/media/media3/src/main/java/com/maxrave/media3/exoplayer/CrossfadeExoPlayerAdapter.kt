@@ -192,6 +192,11 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var internalAudioEffects: AudioEffects = AudioEffects.NONE
 
+    /** Tone, balance, width and limiter; sampled per buffer like the equalizer curve. */
+    @Volatile
+    private var internalSoundTuning: com.maxrave.domain.data.player.SoundTuning =
+        com.maxrave.domain.data.player.SoundTuning.NEUTRAL
+
     private val eightDOrbit = EightDOrbit()
     override val eightDAvailable: StateFlow<Boolean> = MutableStateFlow(true)
 
@@ -599,6 +604,7 @@ internal class CrossfadeExoPlayerAdapter(
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
         val echo = EchoAudioProcessor { internalAudioEffects }
+        val tone = com.maxrave.media3.audio.SoundTuningAudioProcessor { internalSoundTuning }
         val reverb = ConvolutionReverbAudioProcessor { internalAudioEffects }
         val eightD = EightDAudioProcessor(eightDOrbit)
 
@@ -625,7 +631,7 @@ internal class CrossfadeExoPlayerAdapter(
                                 // than the other way round. The sleep fade is the master
                                 // attenuation; only the 8D pan, a gain matrix it commutes with,
                                 // comes after it (see below).
-                                arrayOf(equalizer, echo, reverb, crossfadeFilter, sleepFade),
+                                arrayOf(equalizer, tone, echo, reverb, crossfadeFilter, sleepFade),
                                 SilenceSkippingAudioProcessor(
                                     2_000_000,
                                     (20_000 / 2_000_000).toFloat(),
@@ -1550,6 +1556,10 @@ internal class CrossfadeExoPlayerAdapter(
      */
     override fun setAudioEffects(effects: AudioEffects) {
         internalAudioEffects = effects
+    }
+
+    override fun setSoundTuning(tuning: com.maxrave.domain.data.player.SoundTuning) {
+        internalSoundTuning = tuning
     }
 
     override fun setEightD(effect: EightDEffect?) {

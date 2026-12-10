@@ -14,6 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import io.github.anshuly315.gunjan.ui.icon.Add
+import io.github.anshuly315.gunjan.ui.icon.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -85,7 +97,10 @@ private val LABEL_COLUMN_WIDTH = 72.dp
  * adjust it while listening, so the fewer screens between the curve and the music the better.
  */
 @Composable
-fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
+fun EqualizerSection(
+    viewModel: SettingsViewModel = koinViewModel(),
+    dataStore: com.maxrave.domain.manager.DataStoreManager = org.koin.compose.koinInject(),
+) {
     val bands by viewModel.equalizerBands.collectAsStateWithLifecycle()
     val preamp by viewModel.equalizerPreamp.collectAsStateWithLifecycle()
     val curveColor = MaterialTheme.colorScheme.primary
@@ -105,6 +120,16 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
 
     var presetMenuOpen by remember { mutableStateOf(false) }
     val activePreset = remember(bands) { equalizerPresetFor(bands) }
+    // Presets the user saved: one string in the settings file, so they ride along in backups.
+    val userPresets by remember(dataStore) {
+        dataStore.getString(USER_EQ_PRESETS_KEY).map { decodeUserEqPresets(it) }
+    }.collectAsState(emptyList())
+    val activeUserPreset = userPresets.firstOrNull { it.matches(bands, preamp) }
+    var saveDialogOpen by remember { mutableStateOf(false) }
+    val presetScope = rememberCoroutineScope()
+    fun storeUserPresets(next: List<UserEqPreset>) {
+        presetScope.launch { dataStore.putString(USER_EQ_PRESETS_KEY, encodeUserEqPresets(next)) }
+    }
     // Read back off the curve, the same way the preset name is: drag a band and the headphone
     // name goes on its own, with nothing having to notice and clear it.
     val autoEqProfile by viewModel.equalizerAutoEqProfile.collectAsStateWithLifecycle()
@@ -146,7 +171,7 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
                         // Nothing on disk records which preset is on: the name is read back off the
                         // curve, so dragging a band drops it to Custom by itself and a preset
                         // re-selects itself if the curve is ever put back on it.
-                        text = activePreset?.name ?: stringResource(Res.string.equalizer_preset_custom),
+                        text = activeUserPreset?.name ?: activePreset?.name ?: stringResource(Res.string.equalizer_preset_custom),
                         style = typo().bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -181,6 +206,88 @@ fun EqualizerSection(viewModel: SettingsViewModel = koinViewModel()) {
                             },
                         )
                     }
+                    if (userPresets.isNotEmpty()) HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    userPresets.forEach { preset ->
+                        DropdownMenuItem(
+                            text = { Text(text = preset.name, style = typo().bodyMedium) },
+                            onClick = {
+                                viewModel.applyEqualizerPreset(preset.bandsDb, preset.preampDb)
+                                presetMenuOpen = false
+                            },
+                            leadingIcon = {
+                                if (preset == activeUserPreset) {
+                                    Icon(
+                                        imageVector = SimpIcons.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                } else {
+                                    Box(modifier = Modifier.size(18.dp))
+                                }
+                            },
+                            trailingIcon = {
+                                IconButton(onClick = { storeUserPresets(userPresets - preset) }) {
+                                    Icon(
+                                        imageVector = SimpIcons.Delete,
+                                        contentDescription = "Delete preset",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    DropdownMenuItem(
+                        text = { Text(text = "Save current as preset…", style = typo().bodyMedium) },
+                        onClick = {
+                            presetMenuOpen = false
+                            saveDialogOpen = true
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = SimpIcons.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                    )
+                }
+                if (saveDialogOpen) {
+                    var name by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = { saveDialogOpen = false },
+                        title = { Text("Save preset") },
+                        text = {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { name = it.take(40) },
+                                singleLine = true,
+                                label = { Text("Name") },
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                enabled = name.isNotBlank(),
+                                onClick = {
+                                    val trimmed = name.trim()
+                                    // Saving under a name already used replaces that preset.
+                                    storeUserPresets(
+                                        userPresets.filterNot { it.name.equals(trimmed, ignoreCase = true) } +
+                                            UserEqPreset(trimmed, List(10) { bands.getOrElse(it) { 0f } }, preamp),
+                                    )
+                                    saveDialogOpen = false
+                                },
+                            ) { Text("Save", color = LocalContentColor.current) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { saveDialogOpen = false }) {
+                                Text("Cancel", color = LocalContentColor.current)
+                            }
+                        },
+                    )
                 }
             }
             }

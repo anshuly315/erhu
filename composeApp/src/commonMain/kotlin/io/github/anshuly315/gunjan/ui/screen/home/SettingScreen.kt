@@ -1302,6 +1302,20 @@ fun SettingScreen(
                         }
                     }
                 }
+                // Poweramp's Tone / Balance / Stereo panel. Android only for now: the desktop
+                // player ignores it, so showing it there would be a switch that does nothing.
+                if (getPlatform() == Platform.Android) {
+                    var toneOpen by remember { mutableStateOf(false) }
+                    SettingItem(
+                        title = "Tone & stereo",
+                        subtitle = "Bass, treble, balance, stereo width or mono, limiter",
+                        smallSubtitle = true,
+                        onClick = { toneOpen = !toneOpen },
+                    )
+                    AnimatedVisibility(visible = toneOpen) {
+                        SoundTuningSection()
+                    }
+                }
                 // Beside the equalizer rather than in its own group: all three are the same kind of
                 // thing — one stored setting reshaping the audio on both backends — and a user
                 // hunting for "reverb" looks wherever the sound settings are, not under a heading

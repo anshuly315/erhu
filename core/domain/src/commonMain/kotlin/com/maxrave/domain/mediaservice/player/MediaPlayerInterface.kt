@@ -208,6 +208,12 @@ interface MediaPlayerInterface {
      */
     fun setAudioEffects(effects: AudioEffects) = Unit
 
+    /**
+     * Bass/treble shelves, balance, stereo width and the peak limiter ([SoundTuning]). Pass a fresh
+     * object on every change. Default no-op: Desktop does not apply it yet.
+     */
+    fun setSoundTuning(tuning: com.maxrave.domain.data.player.SoundTuning) = Unit
+
     /** Independent of EQ/echo/reverb. Null bypasses 8D without changing its saved controls. */
     fun setEightD(effect: EightDEffect?) = Unit
 
