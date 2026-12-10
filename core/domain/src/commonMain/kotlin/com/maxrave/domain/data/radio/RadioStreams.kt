@@ -23,6 +23,9 @@ object RadioStreams {
     /** A phone music file (not a station, not a podcast episode). */
     fun isPhoneSong(mediaId: String?): Boolean = isLocal(mediaId) && !isPodcast(mediaId)
 
+    /** A live internet radio station (not a phone file or a podcast episode). */
+    fun isStation(mediaId: String?): Boolean = isRadio(mediaId) && !isLocal(mediaId)
+
     /** A real song: a YouTube track or a phone music file. Stations and episodes are not. */
     fun isSong(mediaId: String?): Boolean = !isRadio(mediaId) || isPhoneSong(mediaId)
 
