@@ -29,7 +29,29 @@ data class LocalSong(
     val year: Int = 0,
     /** The folder the file sits in, e.g. "Music/Albums"; empty when unknown. */
     val folder: String = "",
+    /** MediaStore's TRACK: disc × 1000 + track, 0 when the file has none. */
+    val track: Int = 0,
+    val mime: String = "",
+    /** Bits per second, from MediaStore (Android 11+); 0 when unknown. */
+    val bitrate: Int = 0,
 ) {
+    /** "FLAC", "MP3 320"…: what the file says about itself, nothing guessed. */
+    val formatLabel: String
+        get() {
+            val kind = when {
+                mime.contains("flac") -> "FLAC"
+                mime.contains("mpeg") || mime.contains("mp3") -> "MP3"
+                mime.contains("mp4") || mime.contains("aac") || mime.contains("m4a") -> "AAC"
+                mime.contains("opus") -> "Opus"
+                mime.contains("ogg") || mime.contains("vorbis") -> "Ogg"
+                mime.contains("wav") -> "WAV"
+                mime.contains("alac") -> "ALAC"
+                else -> mime.substringAfter('/').uppercase()
+            }
+            val kbps = bitrate / 1000
+            return if (kbps > 0 && kind != "FLAC" && kind != "WAV" && kind != "ALAC") "$kind $kbps" else kind
+        }
+
     val albumArt: String get() = "content://media/external/audio/albumart/$albumId"
     val trackId: String get() = RadioStreams.PREFIX + "local-" + id
 }
@@ -72,7 +94,9 @@ object LocalMusic {
                     MediaStore.Audio.Media.DURATION,
                     MediaStore.Audio.Media.DATE_ADDED,
                     MediaStore.Audio.Media.YEAR,
-                ) + (if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE) else emptyArray()) +
+                    MediaStore.Audio.Media.TRACK,
+                    MediaStore.Audio.Media.MIME_TYPE,
+                ) + (if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE, MediaStore.Audio.Media.BITRATE) else emptyArray()) +
                 (if (Build.VERSION.SDK_INT >= 29) arrayOf(MediaStore.Audio.Media.RELATIVE_PATH) else arrayOf(MediaStore.Audio.Media.DATA))
             // Real songs only: no ringtones, notification sounds, or clips under 30 seconds.
             val where = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 30000"
@@ -87,6 +111,9 @@ object LocalMusic {
                     val iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                     val iAdded = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                     val iYear = c.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
+                    val iTrack = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
+                    val iMime = c.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                    val iBitrate = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.BITRATE) else -1
                     val iGenre = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
                     val iPath = c.getColumnIndex(if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA)
                     while (c.moveToNext()) {
@@ -105,6 +132,9 @@ object LocalMusic {
                                 genre = if (iGenre >= 0) c.getString(iGenre)?.takeIf { it.isNotBlank() } else null,
                                 year = c.getInt(iYear),
                                 folder = folderOf(if (iPath >= 0) c.getString(iPath) else null),
+                                track = c.getInt(iTrack),
+                                mime = c.getString(iMime).orEmpty().lowercase(),
+                                bitrate = if (iBitrate >= 0) c.getInt(iBitrate) else 0,
                             )
                     }
                 }
@@ -127,6 +157,33 @@ class LocalPlayer(
         val gone = ids.map { RadioStreams.PREFIX + "local-" + it }.toSet()
         val tracks = handler.queueData.value?.data?.listTracks ?: return
         tracks.indices.reversed().filter { tracks[it].videoId in gone }.forEach { handler.removeMediaItem(it) }
+    }
+
+    /** Puts [songs] right after the playing track, in order. Starts them when nothing is queued. */
+    suspend fun playNext(songs: List<LocalSong>, queueName: String = "My music") {
+        if (songs.isEmpty()) return
+        if (handler.queueData.value?.data?.listTracks.isNullOrEmpty()) return play(songs, 0, queueName)
+        songs.forEach { RadioStreams.register(it.trackId, it.uri) }
+        // playNext inserts right after the current track, so the last song goes in first.
+        songs.asReversed().forEach { handler.playNext(it.toTrack(FallbackArt.uriFor(context, it.id.toString()))) }
+    }
+
+    /** Appends [songs] to the end of the queue. Starts them when nothing is queued. */
+    suspend fun addToQueue(songs: List<LocalSong>, queueName: String = "My music") {
+        if (songs.isEmpty()) return
+        if (handler.queueData.value?.data?.listTracks.isNullOrEmpty()) return play(songs, 0, queueName)
+        songs.forEach { RadioStreams.register(it.trackId, it.uri) }
+        handler.loadMoreCatalog(ArrayList(songs.map { it.toTrack(FallbackArt.uriFor(context, it.id.toString())) }), isAddToQueue = true)
+    }
+
+    /** Plays [songs] from the top with the whole queue on repeat. */
+    suspend fun playOnRepeat(songs: List<LocalSong>, queueName: String) {
+        play(songs, 0, queueName)
+        // The player's repeat button cycles Off → All → One; step it until it lands on All.
+        repeat(3) {
+            if (handler.controlState.value.repeatState == com.maxrave.domain.mediaservice.handler.RepeatState.All) return
+            handler.onPlayerEvent(com.maxrave.domain.mediaservice.handler.PlayerEvent.Repeat)
+        }
     }
 
     suspend fun play(

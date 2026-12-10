@@ -40,7 +40,18 @@ import org.simpmusic.radio.local.LocalSong
 import org.simpmusic.radio.local.PlayStats
 import org.simpmusic.radio.local.SmartMix
 import org.simpmusic.radio.local.toAlbums
+import org.simpmusic.radio.local.albumOrder
 import org.simpmusic.radio.local.toArtists
+import org.simpmusic.radio.ui.icons.ArrowBack
+import org.simpmusic.radio.ui.icons.Delete
+import org.simpmusic.radio.ui.icons.Favorite
+import org.simpmusic.radio.ui.icons.FavoriteBorder
+import org.simpmusic.radio.ui.icons.LocalIcons
+import org.simpmusic.radio.ui.icons.MoreHoriz
+import org.simpmusic.radio.ui.icons.PlayArrow
+import org.simpmusic.radio.ui.icons.QueueMusic
+import org.simpmusic.radio.ui.icons.Settings
+import org.simpmusic.radio.ui.icons.Shuffle
 import org.simpmusic.radio.ui.mixart.MixArtwork
 import org.simpmusic.radio.ui.mixart.MixBanner
 
@@ -57,6 +68,16 @@ internal sealed interface LPage {
     data class Album(val id: Long) : LPage
     data class Artist(val name: String) : LPage
     data class Playlist(val id: String) : LPage
+    data object Folders : LPage
+    data class Folder(val path: String) : LPage
+    data object Genres : LPage
+    data class Genre(val name: String) : LPage
+}
+
+/** One folder of the phone and the songs in it. */
+internal data class LocalFolderGroup(val path: String, val songs: List<LocalSong>) {
+    val name: String get() = folderName(path)
+    val albums: Int get() = songs.map { it.albumId }.distinct().size
 }
 
 private fun fmt(ms: Long): String {
@@ -78,6 +99,9 @@ internal fun LocalHome(
     sorter: (List<LocalSong>) -> List<LocalSong>,
     sortMenu: @Composable () -> Unit,
     onDeleted: (Set<Long>) -> Unit = {},
+    onHideFolder: (String) -> Unit = {},
+    onRescanFolder: (String) -> Unit = {},
+    onChooseFolders: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -96,6 +120,24 @@ internal fun LocalHome(
     val recent = remember(all, page) { all.filter { stats.lastPlayed(it.id) > 0 }.sortedByDescending { stats.lastPlayed(it.id) }.take(40) }
     fun play(list: List<LocalSong>, i: Int, name: String) { scope.launch { player.play(list, i, name) } }
     fun go(p: LPage) { stack.add(p) }
+    val folders = remember(all) { all.groupBy { it.folder }.map { (f, s) -> LocalFolderGroup(f, s.sortedBy { it.title.lowercase() }) }.sortedBy { it.name.lowercase() } }
+    val genres = remember(all) { all.filter { !it.genre.isNullOrBlank() }.groupBy { it.genre!!.trim() }.toList().sortedByDescending { it.second.size } }
+    val actions = remember(all, library, player) {
+        LocalActions(
+            library = library,
+            all = all,
+            play = ::play,
+            playNext = { songs -> scope.launch { player.playNext(songs) } },
+            addToQueue = { songs -> scope.launch { player.addToQueue(songs) } },
+            playOnRepeat = { songs, name -> scope.launch { player.playOnRepeat(songs, name) } },
+            openAlbum = { go(LPage.Album(it)) },
+            openArtist = { go(LPage.Artist(it)) },
+            openFolder = { go(LPage.Folder(it)) },
+            hideFolder = { f -> if (stack.lastOrNull() == LPage.Folder(f)) stack.removeAt(stack.lastIndex); onHideFolder(f) },
+            rescanFolder = onRescanFolder,
+            chooseFolders = onChooseFolders,
+        )
+    }
     fun back() { stack.removeAt(stack.lastIndex) }
     fun songsOf(p: LocalPlaylist) = p.songIds.mapNotNull { byId[it] }
     var query by remember { mutableStateOf("") }
@@ -111,11 +153,12 @@ internal fun LocalHome(
     fun setPlaylistLevel(l: Int) { playlistLevel.intValue = l; viewPrefs.edit().putInt("level_playlists", l).apply() }
 
     ProvideLocalDeleter(library, { ids -> player.removeFromQueue(ids); onDeleted(ids) }) {
+    CompositionLocalProvider(LocalActionsLocal provides actions) {
     when (page) {
         LPage.Home -> {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
                 item {
-                    PageHeader("My music", null) { sortMenu() }
+                    PageHeader("Local", null) { sortMenu() }
                     Box(Modifier.padding(horizontal = 20.dp)) { SearchBox(query, { query = it }, "Search songs, albums, artists") {} }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -123,7 +166,7 @@ internal fun LocalHome(
                     val q = query.trim().lowercase()
                     val hits = all.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) }
                     item { Heading("${hits.size} songs") }
-                    itemsIndexed(hits) { i, s -> SongRow(s, library, favIds, playlists, onClick = { play(hits, i, "Search") }) }
+                    itemsIndexed(hits) { i, s -> SongRow(s, library, favIds, playlists, hits, onClick = { play(hits, i, "Search") }) }
                     return@LazyColumn
                 }
                 if (mixes.isNotEmpty()) item { MixHero(mixes, onOpen = { go(LPage.Mix(it.key)) }, onPlay = { play(it.songs, 0, it.title) }) }
@@ -132,6 +175,8 @@ internal fun LocalHome(
                         item { Chip("Songs", false) { go(LPage.Songs) } }
                         item { Chip("Albums", false) { go(LPage.Albums) } }
                         item { Chip("Artists", false) { go(LPage.Artists) } }
+                        item { Chip("Folders", false) { go(LPage.Folders) } }
+                        if (genres.isNotEmpty()) item { Chip("Genres", false) { go(LPage.Genres) } }
                         item { MoreChip("More", moreChips) { moreChips = !moreChips } }
                         if (moreChips) {
                             item { Chip("Playlists", false) { go(LPage.Playlists) } }
@@ -141,30 +186,16 @@ internal fun LocalHome(
                     }
                     Spacer(Modifier.height(20.dp))
                 }
-                if (recent.isNotEmpty()) item {
-                    Shelf("Recently played", { go(LPage.Recent) }) {
-                        itemsIndexed(recent.take(15)) { i, s ->
-                            Tile({ LocalArt(s, Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, s.title, s.artist, { o, c -> SongMenu(s, o, c, library, favIds, playlists) }, onClick = { play(recent, i, "Recently played") })
-                        }
-                    }
-                }
-                if (albums.isNotEmpty()) item {
-                    val newest = albums.sortedByDescending { a -> a.songs.maxOf { it.addedAt } }.take(15)
-                    Shelf("Albums", { go(LPage.Albums) }) {
-                        items(newest, key = { it.albumId }) { a -> AlbumTile(a, Modifier.width(140.dp), { o, c -> GroupMenu(o, c, a.songs, a.title, library, playlists, ::play) }) { go(LPage.Album(a.albumId)) } }
-                    }
-                }
                 item {
                     Shelf("Playlists", { go(LPage.Playlists) }) {
                         item { NewTile(Modifier.width(140.dp)) { go(LPage.Playlists) } }
                         items(playlists, key = { it.id }) { p -> PlaylistTile(p, ::songsOf, Modifier.width(140.dp), { o, c -> PlaylistMenu(o, c, p, songsOf(p), library, ::play) }) { go(LPage.Playlist(p.id)) } }
                     }
                 }
-                if (favourites.isNotEmpty()) item {
-                    Shelf("Favourites", { go(LPage.Favourites) }) {
-                        itemsIndexed(favourites.take(15)) { i, s ->
-                            Tile({ LocalArt(s, Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, s.title, s.artist, { o, c -> SongMenu(s, o, c, library, favIds, playlists) }, onClick = { play(favourites, i, "Favourites") })
-                        }
+                if (albums.isNotEmpty()) item {
+                    val newest = albums.sortedByDescending { a -> a.songs.maxOf { it.addedAt } }.take(15)
+                    Shelf("Recently added albums", { go(LPage.Albums) }) {
+                        items(newest, key = { it.albumId }) { a -> AlbumTile(a, Modifier.width(140.dp), { o, c -> GroupMenu(o, c, a.songs, a.title, library, playlists, ::play, subtitle = a.artist, artist = a.artist) }) { go(LPage.Album(a.albumId)) } }
                     }
                 }
                 if (artists.isNotEmpty()) item {
@@ -174,12 +205,33 @@ internal fun LocalHome(
                         }
                     }
                 }
+                if (folders.isNotEmpty()) item {
+                    Shelf("Folders", { go(LPage.Folders) }) {
+                        items(folders.sortedByDescending { it.songs.size }.take(15), key = { it.path }) { f ->
+                            Tile({ LocalArt(f.songs.first(), Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, f.name, "${f.songs.size} songs", { o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) }, onClick = { go(LPage.Folder(f.path)) })
+                        }
+                    }
+                }
+                if (recent.isNotEmpty()) item {
+                    Shelf("Recently played", { go(LPage.Recent) }) {
+                        itemsIndexed(recent.take(15)) { i, s ->
+                            Tile({ LocalArt(s, Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, s.title, s.artist, { o, c -> SongMenu(s, o, c, library, favIds, playlists, recent) }, onClick = { play(recent, i, "Recently played") })
+                        }
+                    }
+                }
+                if (favourites.isNotEmpty()) item {
+                    Shelf("Favourites", { go(LPage.Favourites) }) {
+                        itemsIndexed(favourites.take(15)) { i, s ->
+                            Tile({ LocalArt(s, Modifier.fillMaxWidth().aspectRatio(1f), 14.dp) }, s.title, s.artist, { o, c -> SongMenu(s, o, c, library, favIds, playlists, favourites) }, onClick = { play(favourites, i, "Favourites") })
+                        }
+                    }
+                }
                 val sorted = sorter(all)
                 item {
                     Heading("Tracks")
                     TrackActions(sorted, "My music", ::play)
                 }
-                itemsIndexed(sorted) { i, s -> SongRow(s, library, favIds, playlists, onClick = { play(sorted, i, "My music") }) }
+                itemsIndexed(sorted) { i, s -> SongRow(s, library, favIds, playlists, sorted, onClick = { play(sorted, i, "My music") }) }
             }
         }
         LPage.Songs -> {
@@ -194,12 +246,15 @@ internal fun LocalHome(
         }
         is LPage.Album -> {
             val a = albums.firstOrNull { it.albumId == page.id }
-            val ordered = a?.songs.orEmpty().sortedWith(compareBy({ it.title.lowercase() }))
-            SongListPage(a?.title ?: "Album", (a?.artist ?: "") + " · ${ordered.size} songs", ordered, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, a?.title ?: "Album", art = a?.songs?.firstOrNull())
+            if (a == null) { LaunchedEffect(Unit) { back() } } else AlbumPage(a, library, favIds, playlists, bottomPadding, ::back)
         }
         is LPage.Artist -> {
             val a = artists.firstOrNull { it.name == page.name }
-            SongListPage(a?.name ?: "Artist", "${a?.songs?.size ?: 0} songs · ${a?.albums ?: 0} albums", a?.songs.orEmpty().sortedBy { it.title.lowercase() }, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, a?.name ?: "Artist", art = a?.songs?.firstOrNull())
+            SongListPage(
+                a?.name ?: "Artist", "${a?.songs?.size ?: 0} songs · ${a?.albums ?: 0} albums", a?.songs.orEmpty().sortedBy { it.title.lowercase() }, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, a?.name ?: "Artist",
+                art = a?.songs?.firstOrNull(),
+                menu = if (a != null) { o, c -> GroupMenu(o, c, a.songs, a.name, library, playlists, ::play) } else null,
+            )
         }
         is LPage.Playlist -> {
             val p = playlists.firstOrNull { it.id == page.id }
@@ -213,7 +268,7 @@ internal fun LocalHome(
                 items = albums, level = albumLevel, bottomPadding = bottomPadding, onLevel = ::setAlbumLevel,
                 title = { it.title }, subtitle = { it.artist },
                 art = { a, m, c -> LocalArt(a.songs.first(), m, c) },
-                menu = { a, o, c -> GroupMenu(o, c, a.songs, a.title, library, playlists, ::play) },
+                menu = { a, o, c -> GroupMenu(o, c, a.songs, a.title, library, playlists, ::play, subtitle = a.artist, artist = a.artist) },
                 onClick = { go(LPage.Album(albums[it].albumId)) },
             )
         }
@@ -243,6 +298,38 @@ internal fun LocalHome(
                 )
             }
         }
+        LPage.Folders -> Column(Modifier.fillMaxSize()) {
+            PageHeader("Folders", ::back) {
+                IconCircle(LocalIcons.Settings, "Choose folders", onChooseFolders)
+            }
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+                items(folders, key = { it.path }) { f -> FolderRow(f, library, playlists) { go(LPage.Folder(f.path)) } }
+            }
+        }
+        is LPage.Folder -> {
+            val f = folders.firstOrNull { it.path == page.path }
+            if (f == null) { LaunchedEffect(Unit) { back() } } else {
+                SongListPage(
+                    f.name, "/" + f.path + " · ${f.songs.size} songs", f.songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, f.name,
+                    art = f.songs.firstOrNull(),
+                    menu = { o, c -> GroupMenu(o, c, f.songs, f.name, library, playlists, ::play, subtitle = "/" + f.path, folder = f.path) },
+                )
+            }
+        }
+        LPage.Genres -> Column(Modifier.fillMaxSize()) {
+            PageHeader("Genres", ::back)
+            if (genres.isEmpty()) Text("None of your files have a genre tag.", color = Muted, modifier = Modifier.padding(20.dp))
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+                items(genres, key = { it.first }) { (g, songs) ->
+                    GroupRow(songs.first(), g, "${songs.size} songs", onClick = { go(LPage.Genre(g)) }) { o, c -> GroupMenu(o, c, songs, g, library, playlists, ::play) }
+                }
+            }
+        }
+        is LPage.Genre -> {
+            val songs = genres.firstOrNull { it.first == page.name }?.second.orEmpty().sortedBy { it.title.lowercase() }
+            SongListPage(page.name, "${songs.size} songs", songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, page.name, art = songs.firstOrNull())
+        }
+    }
     }
     }
 }
@@ -251,7 +338,7 @@ internal fun LocalHome(
 private fun Heading(text: String, more: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        if (more != null) Text("See all", color = Mint, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = more).padding(horizontal = 10.dp, vertical = 6.dp))
+        if (more != null) Text("More →", color = Mint, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = more).padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
 
@@ -370,33 +457,26 @@ private fun TrackActions(songs: List<LocalSong>, name: String, play: (List<Local
     }
 }
 
-/** The song menu with its two dialogs (add to playlist, edit tags). Shared by rows and the pinch layouts. */
+/** The song's long-press sheet with its two dialogs (add to playlist, edit tags). Shared by rows, tiles and the pinch layouts. */
 @Composable
 private fun SongMenu(
     song: LocalSong,
     open: Boolean,
     close: () -> Unit,
     library: LocalLibrary,
-    favIds: Set<Long>,
+    @Suppress("UNUSED_PARAMETER") favIds: Set<Long>,
     playlists: List<LocalPlaylist>,
+    queue: List<LocalSong> = emptyList(),
     extra: @Composable (() -> Unit) -> Unit = {},
 ) {
     var adding by remember { mutableStateOf(false) }
     var tags by remember { mutableStateOf(false) }
-    val fav = song.id in favIds
     if (adding) AddToPlaylistDialog(listOf(song.id), library, playlists) { adding = false }
     if (tags) LocalTagEditorDialog(song.trackId) { tags = false }
-    val deleter = LocalDeleter.current
-    DropdownMenu(expanded = open, onDismissRequest = close) {
-        DropdownMenuItem(text = { Text(if (fav) "Remove from favourites" else "Add to favourites") }, onClick = { library.toggleFavourite(song.id); close() })
-        DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { close(); adding = true })
-        DropdownMenuItem(text = { Text("Edit tags & artwork") }, onClick = { close(); tags = true })
-        extra(close)
-        DropdownMenuItem(text = { Text("Delete from device", color = Color(0xFFFF6B6B)) }, onClick = { close(); deleter(listOf(song), "\"${song.title}\"") })
-    }
+    if (open) SongSheet(song, queue, close, onAddToPlaylist = { adding = true }, onTags = { tags = true }, extra = extra)
 }
 
-/** Long-press menu for an album or artist: play, shuffle, add to a playlist, delete every song from the phone. */
+/** Long-press sheet for an album, artist, genre or folder: the whole group at once. */
 @Composable
 private fun GroupMenu(
     open: Boolean,
@@ -405,17 +485,14 @@ private fun GroupMenu(
     name: String,
     library: LocalLibrary,
     playlists: List<LocalPlaylist>,
-    play: (List<LocalSong>, Int, String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") play: (List<LocalSong>, Int, String) -> Unit,
+    subtitle: String = "${songs.size} songs",
+    folder: String? = null,
+    artist: String? = null,
 ) {
     var adding by remember { mutableStateOf(false) }
-    val deleter = LocalDeleter.current
     if (adding) AddToPlaylistDialog(songs.map { it.id }, library, playlists) { adding = false }
-    DropdownMenu(expanded = open, onDismissRequest = close) {
-        DropdownMenuItem(text = { Text("Play") }, onClick = { close(); play(songs, 0, name) })
-        DropdownMenuItem(text = { Text("Shuffle") }, onClick = { close(); play(songs.shuffled(), 0, name) })
-        DropdownMenuItem(text = { Text("Add to playlist") }, onClick = { close(); adding = true })
-        DropdownMenuItem(text = { Text("Delete from device", color = Color(0xFFFF6B6B)) }, onClick = { close(); deleter(songs, "All ${songs.size} songs in \"$name\"") })
-    }
+    if (open) GroupSheet(name, subtitle, songs, close, onAddToPlaylist = { adding = true }, folder = folder, artist = artist)
 }
 
 /** Long-press menu for a playlist: play, shuffle, rename, delete the list (files stay), or delete its songs from the phone. */
@@ -460,6 +537,7 @@ private fun SongRow(
     library: LocalLibrary,
     favIds: Set<Long>,
     playlists: List<LocalPlaylist>,
+    queue: List<LocalSong>,
     onClick: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -474,10 +552,8 @@ private fun SongRow(
         Text(fmt(song.durationMs), color = Muted, fontSize = 12.sp)
         // Favouriting lives in the menu (⋮ or long-press); the row only shows the heart once it is on.
         if (fav) Text("♥", color = Color(0xFFFF8FB1), fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp))
-        Box {
-            Text("⋮", color = Muted, fontSize = 20.sp, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(horizontal = 10.dp, vertical = 6.dp))
-            SongMenu(song, menu, { menu = false }, library, favIds, playlists)
-        }
+        Icon(LocalIcons.MoreHoriz, "More", tint = Muted, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(10.dp).size(20.dp))
+        SongMenu(song, menu, { menu = false }, library, favIds, playlists, queue)
     }
 }
 
@@ -506,7 +582,7 @@ private fun SongPinch(
         trailing = { s ->
             if (s.id in favIds) Text("♥", color = Color(0xFFFF8FB1), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp))
         },
-        menu = { s, open, close -> SongMenu(s, open, close, library, favIds, playlists) { c -> extra(s, c) } },
+        menu = { s, open, close -> SongMenu(s, open, close, library, favIds, playlists, songs) { c -> extra(s, c) } },
         onClick = { i -> play(songs, i, queueName) },
     )
 }
@@ -528,9 +604,16 @@ private fun SongListPage(
     art: LocalSong? = null,
     emptyText: String = "Nothing here yet.",
     mixKey: String? = null,
+    menu: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(title, back)
+        PageHeader(title, back) {
+            if (menu != null) {
+                IconCircle(LocalIcons.MoreHoriz, "More") { menuOpen = true }
+                menu(menuOpen) { menuOpen = false }
+            }
+        }
         Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (mixKey != null) {
                 MixArtwork(key = mixKey, title = title, modifier = Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)))
@@ -596,9 +679,9 @@ private fun PlaylistPage(
             Box(Modifier.weight(1f)) {
                 SongPinch(songs, library, favIds, playlists, level, onLevel, bottomPadding, p.name, play) { s, close ->
                     val i = songs.indexOfFirst { it.id == s.id }
-                    DropdownMenuItem(text = { Text("Remove from playlist") }, onClick = { close(); library.removeSong(p.id, s.id) })
-                    if (i > 0) DropdownMenuItem(text = { Text("Move up") }, onClick = { close(); library.move(p.id, i, i - 1) })
-                    if (i in 0 until songs.lastIndex) DropdownMenuItem(text = { Text("Move down") }, onClick = { close(); library.move(p.id, i, i + 1) })
+                    SheetRow(LocalIcons.Delete, "Remove from playlist") { close(); library.removeSong(p.id, s.id) }
+                    if (i > 0) SheetRow(LocalIcons.QueueMusic, "Move up") { close(); library.move(p.id, i, i - 1) }
+                    if (i in 0 until songs.lastIndex) SheetRow(LocalIcons.QueueMusic, "Move down") { close(); library.move(p.id, i, i + 1) }
                 }
             }
         }
@@ -606,7 +689,7 @@ private fun PlaylistPage(
 }
 
 @Composable
-private fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+internal fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -618,7 +701,7 @@ private fun NameDialog(title: String, initial: String, confirm: String, onDismis
 }
 
 @Composable
-private fun AddToPlaylistDialog(songIds: List<Long>, library: LocalLibrary, playlists: List<LocalPlaylist>, onDismiss: () -> Unit) {
+internal fun AddToPlaylistDialog(songIds: List<Long>, library: LocalLibrary, playlists: List<LocalPlaylist>, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     if (creating) {
         NameDialog("New playlist", "", "Create", { creating = false }) { library.createPlaylist(it, songIds); creating = false; onDismiss() }
@@ -637,4 +720,154 @@ private fun AddToPlaylistDialog(songIds: List<Long>, library: LocalLibrary, play
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
+}
+
+/** A round icon button for page headers. */
+@Composable
+internal fun IconCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).glass(CircleShape).clickable(onClick = onClick), Alignment.Center) {
+        Icon(icon, label, tint = Ink, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** A row for a folder, genre or other group: cover, name, count, and its long-press sheet. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun GroupRow(
+    cover: LocalSong,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    menu: @Composable (Boolean, () -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { open = true }).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LocalArt(cover, Modifier.size(56.dp), 12.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(LocalIcons.MoreHoriz, "More", tint = Muted, modifier = Modifier.clip(CircleShape).clickable { open = true }.padding(10.dp).size(20.dp))
+        menu(open) { open = false }
+    }
+}
+
+@Composable
+private fun FolderRow(f: LocalFolderGroup, library: LocalLibrary, playlists: List<LocalPlaylist>, onClick: () -> Unit) {
+    GroupRow(f.songs.first(), f.name, "${f.songs.size} songs · ${f.albums} albums · /${f.path}", onClick) { o, c ->
+        GroupMenu(o, c, f.songs, f.name, library, playlists, { _, _, _ -> }, subtitle = "/" + f.path, folder = f.path)
+    }
+}
+
+/**
+ * erhu's album page: the cover fills the top and fades into the page under the title, year, song count,
+ * length and file format, then wide Play and Shuffle, then the numbered tracks with like and ⋯.
+ */
+@Composable
+private fun AlbumPage(
+    a: LocalAlbum,
+    library: LocalLibrary,
+    favIds: Set<Long>,
+    playlists: List<LocalPlaylist>,
+    bottomPadding: Dp,
+    back: () -> Unit,
+) {
+    val actions = LocalActionsLocal.current ?: return
+    val songs = remember(a) { a.songs.albumOrder() }
+    val year = remember(songs) { songs.maxOf { it.year }.takeIf { it > 0 } }
+    val formats = remember(songs) { songs.map { it.formatLabel.substringBefore(' ') }.filter { it.isNotBlank() }.distinct() }
+    val meta = remember(songs) {
+        listOfNotNull(
+            year?.toString(),
+            "${songs.size} song" + if (songs.size == 1) "" else "s",
+            "${(songs.sumOf { it.durationMs } / 60_000).coerceAtLeast(1)} min",
+            formats.singleOrNull() ?: formats.takeIf { it.size > 1 }?.let { "Mixed formats" },
+        ).joinToString(" · ")
+    }
+    var menu by remember { mutableStateOf(false) }
+    GroupMenu(menu, { menu = false }, songs, a.title, library, playlists, { _, _, _ -> }, subtitle = a.artist, artist = a.artist)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
+        item {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                LocalArt(songs.first(), Modifier.fillMaxSize(), 0.dp)
+                Box(
+                    Modifier.matchParentSize().background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Bg.copy(alpha = 0.35f), 0.22f to Color.Transparent, 0.5f to Color.Transparent, 0.82f to Bg.copy(alpha = 0.85f), 1f to Bg),
+                    ),
+                )
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconCircle(LocalIcons.ArrowBack, "Back", back)
+                    Spacer(Modifier.weight(1f))
+                    IconCircle(LocalIcons.MoreHoriz, "More") { menu = true }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(a.title, color = Ink, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 34.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        a.artist, color = Ink.copy(alpha = 0.85f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = a.artist != "Various artists") { actions.openArtist(a.artist) }.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                    Text(meta, color = Muted, fontSize = 13.sp, maxLines = 1)
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(50)).background(Ink).clickable { actions.play(songs, 0, a.title) },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(LocalIcons.PlayArrow, null, tint = Bg, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Play", color = Bg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Row(
+                    Modifier.weight(1f).height(52.dp).glass(RoundedCornerShape(50)).clickable { actions.play(songs.shuffled(), 0, a.title) },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(LocalIcons.Shuffle, null, tint = Ink, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Shuffle", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        itemsIndexed(songs, key = { _, s -> s.id }) { i, s -> AlbumTrackRow(i, s, songs, s.id in favIds, library, favIds, playlists) { actions.play(songs, i, a.title) } }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AlbumTrackRow(
+    index: Int,
+    song: LocalSong,
+    album: List<LocalSong>,
+    fav: Boolean,
+    library: LocalLibrary,
+    favIds: Set<Long>,
+    playlists: List<LocalPlaylist>,
+    onClick: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val number = (song.track % 1000).takeIf { it > 0 } ?: (index + 1)
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = { menu = true }).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$number", color = Muted, fontSize = 15.sp, modifier = Modifier.width(30.dp))
+        Column(Modifier.weight(1f)) {
+            Text(song.title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(song.artist, song.formatLabel).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(
+            if (fav) LocalIcons.Favorite else LocalIcons.FavoriteBorder, if (fav) "Unlike" else "Like",
+            tint = if (fav) Color(0xFFFF8FB1) else Muted,
+            modifier = Modifier.clip(CircleShape).clickable { library.toggleFavourite(song.id) }.padding(10.dp).size(22.dp),
+        )
+        Icon(LocalIcons.MoreHoriz, "More", tint = Muted, modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(10.dp).size(20.dp))
+        SongMenu(song, menu, { menu = false }, library, favIds, playlists, album)
+    }
 }

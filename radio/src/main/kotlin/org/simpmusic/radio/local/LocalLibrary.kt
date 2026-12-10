@@ -101,10 +101,14 @@ data class LocalArtist(val name: String, val songs: List<LocalSong>, val albums:
 
 fun List<LocalSong>.toAlbums(): List<LocalAlbum> =
     groupBy { it.albumId }.map { (id, s) ->
-        val sorted = s.sortedWith(compareBy({ it.title.lowercase() }))
+        val sorted = s.albumOrder()
         val artists = s.map { it.artist }.distinct()
         LocalAlbum(id, s.first().album.ifBlank { "Unknown album" }, if (artists.size == 1) artists[0] else "Various artists", sorted)
     }.sortedBy { it.title.lowercase() }
 
 fun List<LocalSong>.toArtists(): List<LocalArtist> =
     groupBy { it.artist }.map { (n, s) -> LocalArtist(n, s, s.map { it.albumId }.distinct().size) }.sortedBy { it.name.lowercase() }
+
+/** Album running order: disc and track number when the files carry them, then title. */
+fun List<LocalSong>.albumOrder(): List<LocalSong> =
+    sortedWith(compareBy({ if (it.track > 0) it.track else Int.MAX_VALUE }, { it.title.lowercase() }))

@@ -651,6 +651,21 @@ private fun LocalMusicPage(
             bottomPadding = bottomPadding,
             onVybe = { showVybe = true },
             onDeleted = { ids -> scanned = scanned?.filterNot { it.id in ids } },
+            onHideFolder = { folder ->
+                val chosen = excluded + folder
+                org.simpmusic.radio.local.LocalFolders.setExcluded(context, chosen)
+                excluded = chosen
+            },
+            onRescanFolder = { folder ->
+                // MediaStore rescans a whole directory when handed its path; the change observer
+                // above then reloads the list. The explicit bump covers a scan that changed nothing.
+                val dir = java.io.File(android.os.Environment.getExternalStorageDirectory(), folder).absolutePath
+                android.widget.Toast.makeText(context, "Rescanning ${folderName(folder)}…", android.widget.Toast.LENGTH_SHORT).show()
+                android.media.MediaScannerConnection.scanFile(context.applicationContext, arrayOf(dir), null) { _, _ ->
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { mediaVersion++ }
+                }
+            },
+            onChooseFolders = { foldersOpen = true },
             sortLabel = sort.label,
             sorter = { list ->
                 when (sort) {
