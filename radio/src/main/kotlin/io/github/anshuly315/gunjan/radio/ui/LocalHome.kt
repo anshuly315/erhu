@@ -33,6 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -912,22 +916,23 @@ private data class Shortcut(val label: String, val icon: ImageVector, val tint: 
  */
 @Composable
 private fun ShortcutGrid(items: List<Shortcut>) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { sc ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = sc.onClick).padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Wash), contentAlignment = Alignment.Center) {
-                            Icon(sc.icon, contentDescription = null, tint = sc.tint, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(sc.label, color = Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+    // Every shortcut in one row across the screen, no scrolling: labels shrink to fit their tile.
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        items.forEach { sc ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(onClick = sc.onClick).padding(horizontal = 1.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(Wash), contentAlignment = Alignment.Center) {
+                    Icon(sc.icon, contentDescription = sc.label, tint = sc.tint, modifier = Modifier.size(20.dp))
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                Spacer(Modifier.height(4.dp))
+                BasicText(
+                    sc.label,
+                    style = TextStyle(color = Ink, textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
+                )
             }
         }
     }
