@@ -1063,10 +1063,15 @@ internal fun AppleMusicBottomCluster(
                 typography = typography,
                 transportGap = if (compact) 10.dp else 22.dp,
             )
-            Spacer(modifier = Modifier.height(if (compact) 8.dp else 18.dp))
-            deviceVolumeController?.let { controller ->
-                AppleMusicVolumeRow(controller = controller)
-                Spacer(modifier = Modifier.height(if (compact) 12.dp else 24.dp))
+            if (compact) {
+                // No volume bar on the Cards page (the phone's own buttons do it); the cards take the room.
+                Spacer(modifier = Modifier.height(12.dp))
+            } else {
+                Spacer(modifier = Modifier.height(18.dp))
+                deviceVolumeController?.let { controller ->
+                    AppleMusicVolumeRow(controller = controller)
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
             }
         } else {
             Spacer(modifier = Modifier.height(16.dp))
