@@ -822,7 +822,7 @@ private fun FullscreenLyricsLandscape(
         // The glass backdrop source. The Desktop chrome drawn over this layout is a sibling of this
         // whole Box, never a child of it.
         Box(modifier = Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-            if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC) {
+            if (nowPlayingStyle.landscapeStyle() == DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC) {
                 // The same seed rule the Apple Music page applies: the shell's colour starts on black
                 // and only turns into the palette colour once the palette resolves.
                 val paletteColor = state.startColor.value
@@ -897,7 +897,7 @@ private fun FullscreenLyricsLandscape(
                                     .clip(ArtworkShape),
                         )
                         Spacer(modifier = Modifier.height(20.dp))
-                        when (nowPlayingStyle) {
+                        when (nowPlayingStyle.landscapeStyle()) {
                             DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
                                 NowPlayingExpressiveTheme(state = state) {
                                     Column {
@@ -1300,3 +1300,10 @@ internal fun AnimatedLyricsGradientBackground(
                 ),
     )
 }
+
+/** The "Cards" player is the Apple Music page with erhu's cards, so this page borrows that style's rows. */
+private fun String.landscapeStyle(): String =
+    when (this) {
+        DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS, DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS -> DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC
+        else -> this
+    }

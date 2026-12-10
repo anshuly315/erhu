@@ -117,6 +117,16 @@ import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
 import kotlinx.coroutines.delay
+import com.maxrave.simpmusic.ui.icon.ViewCarousel
+import com.maxrave.simpmusic.ui.icon.Layers
+import com.maxrave.simpmusic.ui.icon.BlurOn
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.domain.manager.DataStoreManager
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import org.koin.compose.koinInject
 import kotlin.math.pow
 
@@ -131,6 +141,8 @@ import kotlin.math.pow
 fun NowPlayingContentAppleMusic(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
+    cards: Boolean = false,
+    glassCardsByDefault: Boolean = false,
 ) {
     // Seeded from the view model, not from MAIN: this player lives in a ModalBottomSheet, so
     // dismissing it disposes the tree and rememberSaveable dies with it. rememberSaveable is still
@@ -178,8 +190,10 @@ fun NowPlayingContentAppleMusic(
     // artwork's own frame (see AppleMusicMainView), so it neither blacks the page out nor hides the
     // controls.
     val fullscreenCanvas = state.screenData.canvasData?.let { !it.isAnimatedArtwork() } == true
+    // With erhu's cards, a canvas or a video plays inside the front card, never across the page.
     val showCanvasBackdrop =
-        viewState == AppleMusicView.MAIN &&
+        !cards &&
+            viewState == AppleMusicView.MAIN &&
             (fullscreenCanvas || (state.screenData.canvasData == null && state.screenData.isVideo && state.shouldShowVideo))
 
     val deviceVolumeController = rememberDeviceVolumeController()
@@ -212,6 +226,37 @@ fun NowPlayingContentAppleMusic(
     // loop that crashes the RuntimeShader.
     val panelBackdrop = rememberBackdrop(Color.Black)
 
+    // The "Cards" player: this page with erhu's song cards where the cover was. Its two choices are
+    // remembered across launches: stacked or carousel, and the mesh page or the blurred artwork with
+    // glass cards.
+    val cardsSpec =
+        if (cards) {
+            val dataStore = koinInject<DataStoreManager>()
+            val storedLayout by dataStore.getString(ERHU_STACKED_KEY).collectAsStateWithLifecycle(initialValue = null)
+            val storedBackground by dataStore.getString(ERHU_BACKGROUND_KEY).collectAsStateWithLifecycle(initialValue = null)
+            val stacked = storedLayout != ERHU_LAYOUT_CAROUSEL
+            val glass =
+                when (storedBackground) {
+                    ERHU_BACKGROUND_BLUR -> true
+                    ERHU_BACKGROUND_GRADIENT -> false
+                    else -> glassCardsByDefault
+                }
+            val scope = rememberCoroutineScope()
+            AppleMusicCards(
+                stacked = stacked,
+                glass = glass,
+                backdrop = panelBackdrop,
+                onToggleLayout = {
+                    scope.launch { dataStore.putString(ERHU_STACKED_KEY, if (stacked) ERHU_LAYOUT_CAROUSEL else ERHU_LAYOUT_STACKED) }
+                },
+                onToggleBackground = {
+                    scope.launch { dataStore.putString(ERHU_BACKGROUND_KEY, if (glass) ERHU_BACKGROUND_GRADIENT else ERHU_BACKGROUND_BLUR) }
+                },
+            )
+        } else {
+            null
+        }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Box(modifier = Modifier.matchParentSize().layerBackdrop(panelBackdrop)) {
             AppleMusicArtworkBackdrop(state = state, actions = actions, seedColor = seedColor)
@@ -237,6 +282,7 @@ fun NowPlayingContentAppleMusic(
                         deviceVolumeController = deviceVolumeController,
                         outputName = outputName,
                         onOpenOutput = openOutput,
+                        cards = cardsSpec,
                     )
 
                 AppleMusicView.LYRICS ->
@@ -363,14 +409,22 @@ private fun AppleMusicMainView(
     deviceVolumeController: DeviceVolumeController?,
     outputName: String?,
     onOpenOutput: () -> Unit,
+    cards: AppleMusicCards? = null,
 ) {
     val localDensity = LocalDensity.current
     val isRepeatOne = state.controllerState.repeatState is RepeatState.One
 
+    // With erhu's cards every kind of artwork (cover, canvas, animated artwork, video) is shown by
+    // the front card, so none of the page-wide treatments below apply.
     val canvasData = state.screenData.canvasData
-    val animatedArtwork = canvasData?.takeIf { it.isAnimatedArtwork() }
-    val fullscreenCanvas = canvasData != null && animatedArtwork == null
-    val isVideoBackdrop = canvasData == null && state.screenData.isVideo && state.shouldShowVideo
+    val animatedArtwork = if (cards != null) null else canvasData?.takeIf { it.isAnimatedArtwork() }
+    val fullscreenCanvas = cards == null && canvasData != null && animatedArtwork == null
+    val isVideoBackdrop = cards == null && canvasData == null && state.screenData.isVideo && state.shouldShowVideo
+    val cardStack = remember { Animatable(if (cards?.stacked != false) 1f else 0f) }
+    LaunchedEffect(cards?.stacked) {
+        cards ?: return@LaunchedEffect
+        cardStack.animateTo(if (cards.stacked) 1f else 0f, spring(dampingRatio = 1f, stiffness = 240f))
+    }
 
     // Same fade/half-blended-frame fix M3E uses: fast fade-in, relaxed fade-out. Only a fullscreen
     // canvas ever hides the controls — every other artwork sits above them, not behind them.
@@ -412,7 +466,8 @@ private fun AppleMusicMainView(
 
         // The page itself. A video keeps the frosted cover behind it and a fullscreen canvas the black
         // page, as before; everything else stands on the mesh, hung from where the artwork ends.
-        val meshPage = !fullscreenCanvas && !isVideoBackdrop
+        // Glass cards refract the blurred artwork the page is already standing on, so no mesh then.
+        val meshPage = !fullscreenCanvas && !isVideoBackdrop && cards?.glass != true
         val mesh =
             if (meshPage) {
                 rememberAppleMusicMesh(
@@ -426,7 +481,7 @@ private fun AppleMusicMainView(
         // top band held above it, over a stretch as long as the status bar is tall: the bottom edge's
         // treatment, mirrored. Desktop has no status bar, so there the artwork keeps the panel's top.
         val statusBarHeight = with(localDensity) { WindowInsets.statusBars.getTop(localDensity).toDp() }
-        val topInset = if (meshPage && getPlatform() == Platform.Android) statusBarHeight else 0.dp
+        val topInset = if (meshPage && cards == null && getPlatform() == Platform.Android) statusBarHeight else 0.dp
         val topFade = topInset
         val shownHeight = if (showsClip) clipFrameHeight else artworkHeight
         val meshSeam = topInset + shownHeight
@@ -435,15 +490,48 @@ private fun AppleMusicMainView(
         // one colour into the other's dissolve.
         val topHold =
             if (topInset > 0.dp) topInset + topFade + ((shownHeight - topFade - artworkFade) / 2).coerceAtLeast(0.dp) else 0.dp
-        if (meshPage) AppleMusicMeshBackdrop(mesh = mesh, seam = meshSeam, topHold = topHold)
+        // Behind the cards the mesh fills the whole page: there is no artwork edge to hang it from.
+        if (meshPage) {
+            AppleMusicMeshBackdrop(
+                mesh = mesh,
+                seam = if (cards != null) 0.dp else meshSeam,
+                topHold = if (cards != null) 0.dp else topHold,
+            )
+        }
 
         // The band under the status bar and the grabber, darkened (the wash below) so their white
         // glyphs survive a bright top band. Android only — Desktop has neither, and its dismiss button
         // is glass.
-        val topBand = if (topInset > 0.dp) statusBarHeight + TOP_BAND_STRIP else 0.dp
+        val topBand =
+            if (topInset > 0.dp || (cards != null && getPlatform() == Platform.Android)) statusBarHeight + TOP_BAND_STRIP else 0.dp
+        val isAndroid = getPlatform() == Platform.Android
+        // Where the cards start: under the status bar and the grabber row, or under the Desktop
+        // dismiss button.
+        val cardsTop = if (isAndroid) statusBarHeight + CARDS_TOP_ROW else DISMISS_BUTTON_INSET * 2 + DISMISS_BUTTON_SIZE
 
         LeftToRight {
-            HorizontalPager(
+            if (cards != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = cardsTop)
+                        .height((maxHeight - cardsTop - bottomContentHeightDp.dp).coerceAtLeast(CARDS_MIN_HEIGHT))
+                        .padding(vertical = 8.dp),
+                ) {
+                    ErhuCardDeck(
+                        state = state,
+                        actions = actions,
+                        glass = cards.glass,
+                        backdrop = cards.backdrop,
+                        stack = { cardStack.value },
+                        selectable = !cards.stacked,
+                        showInfo = false,
+                        frontWidthFraction = CARDS_FRONT_WIDTH_FRACTION,
+                        onCurrentBitmap = { coverBitmap = it },
+                        onLongPress = cards.onToggleLayout,
+                    )
+                }
+            } else HorizontalPager(
                 state = state.artworkPagerState,
                 modifier = Modifier.fillMaxSize(),
                 beyondViewportPageCount = 1,
@@ -521,6 +609,32 @@ private fun AppleMusicMainView(
                         .height(topBand)
                         .background(topWashBrush(topWashAlpha)),
             )
+        }
+
+        // The cards' two switches, top end, level with the grabber (Android) or the dismiss button
+        // (Desktop): the page behind the cards, and stacked or carousel. A long press on the cards
+        // also switches the layout.
+        if (cards != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = if (isAndroid) statusBarHeight + 4.dp else DISMISS_BUTTON_INSET + 6.dp, end = 14.dp),
+            ) {
+                CardsSwitch(
+                    icon = SimpIcons.BlurOn,
+                    active = cards.glass,
+                    description = if (cards.glass) "Colour background" else "Blurred artwork background",
+                    onClick = cards.onToggleBackground,
+                )
+                CardsSwitch(
+                    icon = if (cards.stacked) SimpIcons.ViewCarousel else SimpIcons.Layers,
+                    active = false,
+                    description = if (cards.stacked) "Spread the cards" else "Stack the cards",
+                    onClick = cards.onToggleLayout,
+                )
+            }
         }
 
         // Top scrim, fullscreen CANVAS ONLY: a canvas replaces the whole page, so the status bar and
@@ -1479,3 +1593,43 @@ private const val PAGE_COLOR_FADE_START = 0.92f
 // does not leave the user staring at an empty page. Not a fixed budget for the request itself:
 // lyrics arriving at any point cancel the wait outright.
 private const val LYRICS_ABSENCE_GRACE_MS = 2_500L
+
+/** What the "Cards" player adds to this page: erhu's card layout and the page behind the cards. */
+internal class AppleMusicCards(
+    val stacked: Boolean,
+    val glass: Boolean,
+    val backdrop: PlatformBackdrop,
+    val onToggleLayout: () -> Unit,
+    val onToggleBackground: () -> Unit,
+)
+
+@Composable
+private fun CardsSwitch(
+    icon: ImageVector,
+    active: Boolean,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .size(CARDS_SWITCH_SIZE)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = if (active) 0.45f else 0.22f))
+                .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Under the status bar, the row the grabber and the card switches share before the cards start. */
+private val CARDS_TOP_ROW = 44.dp
+private val CARDS_SWITCH_SIZE = 34.dp
+private val CARDS_MIN_HEIGHT = 180.dp
+
+/**
+ * The front card's share of the page width. erhu draws its card at 80% with the title inside it;
+ * here the title row lives below the cards, so the card is the artwork alone and can take more.
+ */
+private const val CARDS_FRONT_WIDTH_FRACTION = 0.9f

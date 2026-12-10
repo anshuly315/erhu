@@ -101,7 +101,6 @@ import com.maxrave.simpmusic.ui.navigation.destination.player.FullscreenDestinat
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentActions
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentAppleMusic
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSoundCloud
-import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentErhu
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentM3Expressive
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentSpotify
 import com.maxrave.simpmusic.ui.screen.player.content.NowPlayingContentState
@@ -1010,11 +1009,12 @@ fun NowPlayingScreenContent(
             )
 
         DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS ->
-            NowPlayingContentErhu(state = state, actions = actions)
+            // "Cards": the Apple Music page with erhu's song cards where the cover was.
+            NowPlayingContentAppleMusic(state = state, actions = actions, cards = true)
 
         DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS ->
-            // The old separate Glass style: the same erhu player, starting on the blurred background.
-            NowPlayingContentErhu(state = state, actions = actions, glassByDefault = true)
+            // The old separate Glass style: the same player, starting on the blurred artwork.
+            NowPlayingContentAppleMusic(state = state, actions = actions, cards = true, glassCardsByDefault = true)
 
         else ->
             NowPlayingContentSpotify(
