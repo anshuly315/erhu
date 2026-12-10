@@ -522,8 +522,11 @@ fun App(
     val glassStrength by remember(viewModel) { viewModel.getGlassStrength() }.collectAsStateWithLifecycle(0.5f)
     androidx.compose.runtime.SideEffect { io.github.anshuly315.gunjan.ui.component.GlassTuning.strength = glassStrength }
     val appLook by remember(viewModel) { viewModel.getAppLook() }.collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN)
+    val appBackground by remember(viewModel) { viewModel.getAppBackground() }
+        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
     AppTheme(
         appLook = appLook,
+        background = appBackground,
         themeMode = themeMode,
         themeColorSource = themeColorSource,
         customThemeColor = parseThemeColorHex(customThemeColorHex),
@@ -532,7 +535,8 @@ fun App(
                 viewModel,
                 enabled =
                     themeColorSource == DataStoreManager.THEME_COLOR_ARTWORK ||
-                        themeColorSource == DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT,
+                        themeColorSource == DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT ||
+                        appBackground == io.github.anshuly315.gunjan.ui.theme.AppBackground.SONG_GRADIENT,
             ),
         // The setting governs Desktop too, the same as Android: off, every glass surface draws flat.
         liquidGlassEnabled = isLiquidGlassEnabled == TRUE,

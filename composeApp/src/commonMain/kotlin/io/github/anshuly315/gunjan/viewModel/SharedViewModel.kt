@@ -2129,6 +2129,17 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.putString(io.github.anshuly315.gunjan.ui.theme.AppLook.STORE_KEY, look.key) }
     }
 
+    fun getAppBackground() =
+        dataStoreManager.getString(io.github.anshuly315.gunjan.ui.theme.AppBackground.STORE_KEY).map {
+            io.github.anshuly315.gunjan.ui.theme.AppBackground.fromKey(it)
+        }
+
+    fun setAppBackground(background: io.github.anshuly315.gunjan.ui.theme.AppBackground) {
+        viewModelScope.launch {
+            dataStoreManager.putString(io.github.anshuly315.gunjan.ui.theme.AppBackground.STORE_KEY, background.key)
+        }
+    }
+
     fun getCustomThemeColor() = dataStoreManager.customThemeColor
 
     fun getNowPlayingStyle() = dataStoreManager.nowPlayingStyle

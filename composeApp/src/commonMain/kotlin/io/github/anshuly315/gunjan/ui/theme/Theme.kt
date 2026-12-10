@@ -143,6 +143,7 @@ fun AppTheme(
     artworkThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
     appLook: AppLook = AppLook.GUNJAN,
+    background: AppBackground = AppBackground.PLAIN,
     content:
         @Composable()
         () -> Unit,
@@ -190,18 +191,29 @@ fun AppTheme(
             wallpaperScheme != null -> wallpaperScheme.primary
             else -> seedColor
         }
-    val colorScheme =
+    val amoled = background == AppBackground.AMOLED
+    val lookScheme =
         when {
             appLook == AppLook.ERHU && isDefaultColor -> erhuColorScheme(isDark)
             appLook == AppLook.ZENITH -> zenithColorScheme(isDark, zenithAccent)
             else -> generatedScheme
         }
+    val colorScheme = if (amoled && isDark) lookScheme.withAmoledSurfaces() else lookScheme
     val forcedDarkScheme =
         when {
             isDark -> colorScheme
             appLook == AppLook.ERHU && isDefaultColor -> erhuColorScheme(true)
             appLook == AppLook.ZENITH -> zenithColorScheme(true, zenithAccent)
             else -> generatedDarkScheme
+        }.let { if (amoled) it.withAmoledSurfaces() else it }
+    // The page gradient: the Background setting, or the older "Gradient from the playing song" theme colour.
+    val pageGradient =
+        when {
+            background == AppBackground.SONG_GRADIENT ->
+                songPageGradient(colorScheme.background, artworkThemeColor ?: colorScheme.primaryContainer)
+            background == AppBackground.ACCENT_GRADIENT -> pageGradientOf(colorScheme)
+            themeColorSource == DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT -> pageGradientOf(colorScheme)
+            else -> null
         }
     SystemBarAppearanceEffect(isDark)
     MaterialExpressiveTheme(
@@ -216,8 +228,7 @@ fun AppTheme(
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalLiquidGlassEnabled provides liquidGlassEnabled,
-                LocalPageGradient provides
-                    if (themeColorSource == DataStoreManager.THEME_COLOR_ARTWORK_GRADIENT) pageGradientOf(colorScheme) else null,
+                LocalPageGradient provides pageGradient,
                 content = content,
             )
         },

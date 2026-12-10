@@ -838,6 +838,39 @@ fun SettingScreen(
                             )
                         },
                     )
+                    // What the main pages sit on (see AppBackground).
+                    val appBackground by remember { sharedViewModel.getAppBackground() }
+                        .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN)
+                    val appBackgroundLabels =
+                        listOf(
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.PLAIN to "Plain · the theme's page colour",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.SONG_GRADIENT to "Song gradient · from the playing song's colours",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.ACCENT_GRADIENT to "Accent gradient · from the theme colour",
+                            io.github.anshuly315.gunjan.ui.theme.AppBackground.AMOLED to "AMOLED black · pure black pages, tabs and sheets (dark theme)",
+                        )
+                    SettingItem(
+                        title = "Background",
+                        subtitle = appBackgroundLabels.firstOrNull { it.first == appBackground }?.second ?: "",
+                        onClick = {
+                            viewModel.setAlertData(
+                                SettingAlertState(
+                                    title = "Background",
+                                    selectOne =
+                                        SettingAlertState.SelectData(
+                                            listSelect = appBackgroundLabels.map { (it.first == appBackground) to it.second },
+                                        ),
+                                    confirm =
+                                        runBlocking { getString(Res.string.change) } to { state ->
+                                            val selected = state.selectOne?.getSelected()
+                                            appBackgroundLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                sharedViewModel.setAppBackground(it)
+                                            }
+                                        },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
                     // The Apple Music treatments ARE the blur — the frosted page behind the player, and
                     // the depth of field on the lyrics — and Modifier.blur is a documented no-op below
                     // Android 12, so on an older device they render as a flat, wrong-looking version of
