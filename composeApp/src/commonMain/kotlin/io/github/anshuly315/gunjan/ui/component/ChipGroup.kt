@@ -11,7 +11,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ElevatedFilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +70,33 @@ fun Chip(
             borderColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
             onClick = onClick,
             compact = compact,
+        )
+    }
+}
+
+/**
+ * A chip that is an icon alone, the size of a [Chip] and styled like an unselected one (glass over a
+ * [backdrop] while liquid glass is on, outlined otherwise). Gunjan uses it on the YouTube page header
+ * for pages that open on their own (Mix, Library) rather than filter the page.
+ */
+@Composable
+fun IconChip(
+    icon: ImageVector,
+    contentDescription: String?,
+    backdrop: PlatformBackdrop? = null,
+    onClick: () -> Unit,
+) {
+    val glassBackdrop = backdrop?.takeIf { LocalLiquidGlassEnabled.current }
+    ChipFrame(isAnimated = false) {
+        ChipBody(
+            text = contentDescription.orEmpty(),
+            selected = false,
+            modifier = if (glassBackdrop != null) Modifier.liquidGlass(glassBackdrop, highlight = Highlight(width = 1.dp)) else Modifier,
+            borderColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.outlineVariant,
+            onClick = onClick,
+            labelContent = {
+                Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(20.dp))
+            },
         )
     }
 }
@@ -217,6 +247,8 @@ private fun ChipBody(
     containerColor: Color = Color.Transparent,
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
+    // Drawn in place of [text], for a chip that is an icon alone.
+    labelContent: (@Composable () -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         ElevatedFilterChip(
@@ -237,7 +269,7 @@ private fun ChipBody(
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             onClick = onClick,
-            label = {
+            label = labelContent ?: {
                 // Only the size changes: the chip's own label style still supplies weight and colour.
                 Text(
                     text,

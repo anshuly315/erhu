@@ -165,6 +165,13 @@ import io.github.anshuly315.gunjan.ui.component.rememberHolderPainter
 import io.github.anshuly315.gunjan.ui.icon.Notifications
 import io.github.anshuly315.gunjan.ui.icon.Person
 import io.github.anshuly315.gunjan.ui.icon.SimpIcons
+import io.github.anshuly315.gunjan.ui.component.IconChip
+import io.github.anshuly315.gunjan.ui.icon.Sensors
+import io.github.anshuly315.gunjan.ui.icon.LibraryMusic
+import io.github.anshuly315.gunjan.ui.navigation.destination.library.LibraryDestination
+import io.github.anshuly315.gunjan.ui.navigation.destination.library.MixForYouDestination
+import gunjan.composeapp.generated.resources.mix
+import gunjan.composeapp.generated.resources.library
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.HomeDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.MoodDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.NotificationDestination
@@ -1147,6 +1154,22 @@ fun HomeScreen(
                                     isAnimated = loading,
                                     backdrop = chipBackdrop,
                                 )
+                                // Gunjan: Mix and Library belong to YouTube Music, so on a phone they
+                                // left the bottom bar for this row. They sit after Mood, which pushes
+                                // them along as it opens. Each opens its page on top of this one, so
+                                // Back returns here. The rail and the Desktop sidebar still list both.
+                                if (!wideLayout) {
+                                    IconChip(
+                                        icon = SimpIcons.Sensors,
+                                        contentDescription = stringResource(Res.string.mix),
+                                        backdrop = chipBackdrop,
+                                    ) { navController.navigate(MixForYouDestination) }
+                                    IconChip(
+                                        icon = SimpIcons.LibraryMusic,
+                                        contentDescription = stringResource(Res.string.library),
+                                        backdrop = chipBackdrop,
+                                    ) { navController.navigate(LibraryDestination) }
+                                }
                             }
                             if (!createPinned) {
                                 Box(Modifier.padding(start = 8.dp)) { createActions() }

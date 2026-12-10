@@ -128,14 +128,15 @@ actual fun LiquidGlassAppBottomNavigationBar(
             BottomNavScreen.Search,
         )
     // Tabs shown in the sliding bar (Apple Music style); Search lives in its own FAB.
+    // Gunjan: the bar holds the three sources. Mix and Library belong to YouTube Music, so they are
+    // pills in the YouTube page's header instead (HomeScreen); they stay in [bottomNavScreens] so an
+    // older saved selection still resolves.
     val barTabs =
         listOfNotNull(
             BottomNavScreen.Local,
             BottomNavScreen.Radio,
             BottomNavScreen.Home,
-            BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Library,
         )
     var selectedIndex by rememberSaveable {
         mutableIntStateOf(
@@ -155,10 +156,12 @@ actual fun LiquidGlassAppBottomNavigationBar(
     // selected, or the YouTube session ends while Mix for you is. Fall back to Home in both cases so
     // nothing is left highlighted.
     LaunchedEffect(showAnalyticsTab, showMixForYouTab) {
-        if ((!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) ||
-            (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
-        ) {
+        if (!showAnalyticsTab && selectedIndex == BottomNavScreen.Analytics.ordinal) {
             selectedIndex = BottomNavScreen.Local.ordinal
+        }
+        // Mix and Library are no longer in the bar; they open from the YouTube page, so that tab is lit.
+        if (selectedIndex == BottomNavScreen.MixForYou.ordinal || selectedIndex == BottomNavScreen.Library.ordinal) {
+            selectedIndex = BottomNavScreen.Home.ordinal
         }
     }
     var isExpanded by rememberSaveable {
