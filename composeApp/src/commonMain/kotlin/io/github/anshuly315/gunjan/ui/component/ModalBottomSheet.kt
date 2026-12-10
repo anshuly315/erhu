@@ -145,6 +145,8 @@ import io.github.anshuly315.gunjan.expect.ui.photoPickerResult
 import io.github.anshuly315.gunjan.extension.displayNameRes
 import io.github.anshuly315.gunjan.extension.greyScale
 import io.github.anshuly315.gunjan.ui.icon.AccessAlarm
+import io.github.anshuly315.gunjan.ui.screen.radio.LocalMenuRow
+import io.github.anshuly315.gunjan.ui.screen.radio.LocalSongMenuHost
 import io.github.anshuly315.gunjan.ui.icon.Add
 import io.github.anshuly315.gunjan.ui.icon.AddCircleOutline
 import io.github.anshuly315.gunjan.ui.icon.AddPhotoAlternate
@@ -1383,6 +1385,14 @@ fun NowPlayingBottomSheet(
     youTubeDislike: YouTubeDislikeState? = null,
     /** Called with the videoId of the track this sheet shows. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
+    /**
+     * Set by Now Playing while a phone file plays: the menu is then the Local tab's own long-press
+     * sheet (play next, go to album/artist/folder, tags, art, share, ringtone, delete) with the
+     * player's rows added, instead of this YouTube menu.
+     */
+    localTrackId: String? = null,
+    /** Opens the Local tab (the sheet has already asked it to open the album, artist or folder). */
+    onGoToLocal: () -> Unit = {},
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1603,6 +1613,44 @@ fun NowPlayingBottomSheet(
                 }
             },
         )
+    }
+
+    var localMissing by remember(localTrackId) { mutableStateOf(false) }
+    if (localTrackId != null && !localMissing) {
+        var localOpen by remember(localTrackId) { mutableStateOf(true) }
+        // The local sheet closes itself before running a row; a dialog that row opens outlives it.
+        LaunchedEffect(localOpen, sleepTimer, sleepTimerWarning, changePlaybackSpeedPitch) {
+            if (!localOpen && !sleepTimer && !sleepTimerWarning && !changePlaybackSpeedPitch) onDismiss()
+        }
+        val sleepTimerState = uiState.sleepTimer
+        val isEndOfSong = sleepTimerState.timeRemaining == -1
+        val sleepRunning = sleepTimerState.timeRemaining > 0 || isEndOfSong
+        val sleepText =
+            when {
+                isEndOfSong -> stringResource(Res.string.sleep_timer_end_of_song)
+                sleepRunning -> stringResource(Res.string.sleep_timer, sleepTimerState.timeRemaining.toString())
+                else -> stringResource(Res.string.sleep_timer_off)
+            }
+        val speedText = stringResource(Res.string.playback_speed_pitch)
+        val addLyricsText = stringResource(Res.string.add_lyrics)
+        val rows =
+            buildList {
+                add(LocalMenuRow(SimpIcons.AccessAlarm, sleepText) { if (sleepRunning) sleepTimerWarning = true else sleepTimer = true })
+                if (crossfadeEnabled != DataStoreManager.TRUE) {
+                    add(LocalMenuRow(SimpIcons.Speed, speedText) { changePlaybackSpeedPitch = true })
+                }
+                if (onAddLyrics != null) add(LocalMenuRow(SimpIcons.Edit, addLyricsText) { onAddLyrics() })
+            }
+        if (localOpen) {
+            LocalSongMenuHost(
+                trackId = localTrackId,
+                onDismiss = { localOpen = false },
+                onGoToLocal = onGoToLocal,
+                onMissing = { localMissing = true },
+                playerRows = rows,
+            )
+        }
+        return
     }
 
     if (isBottomSheetVisible) {

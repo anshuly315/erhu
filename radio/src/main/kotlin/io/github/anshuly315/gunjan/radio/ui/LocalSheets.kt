@@ -247,7 +247,7 @@ private fun QuickRow(vararg items: QuickAction) {
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text.uppercase(), color = Muted, fontSize = 11.sp, letterSpacing = 1.2.sp, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp))
 }
 

@@ -95,6 +95,7 @@ import io.github.anshuly315.gunjan.ui.component.YouTubeDislikeState
 import io.github.anshuly315.gunjan.ui.icon.KeyboardArrowDown
 import io.github.anshuly315.gunjan.ui.icon.SimpIcons
 import io.github.anshuly315.gunjan.ui.navigation.destination.home.ListenTogetherDestination
+import io.github.anshuly315.gunjan.ui.navigation.destination.library.LocalDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.list.ArtistDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.login.LoginDestination
 import io.github.anshuly315.gunjan.ui.navigation.destination.player.FullscreenDestination
@@ -860,6 +861,17 @@ fun NowPlayingScreenContent(
                     else -> YouTubeDislikeState.DISLIKE
                 },
             onYouTubeDislike = { videoId -> sharedViewModel.addToYouTubeDisliked(videoId) },
+            // A phone file gets the Local tab's own menu (podcast episodes keep this one).
+            localTrackId =
+                commentsVideoId?.takeIf { it.startsWith("radio:local-") && !it.startsWith("radio:local-pod-") },
+            onGoToLocal = {
+                onDismiss()
+                navController.navigate(LocalDestination) {
+                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
         )
     }
 

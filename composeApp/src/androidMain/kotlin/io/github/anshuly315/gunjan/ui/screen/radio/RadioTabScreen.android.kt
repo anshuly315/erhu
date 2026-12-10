@@ -48,7 +48,7 @@ actual fun LocalTabScreen(innerPadding: PaddingValues) {
 
 /** Radio and Local draw in the app's own colours and follow the Liquid glass setting. */
 @Composable
-private fun ProvideRadioTheme(content: @Composable () -> Unit) {
+internal fun ProvideRadioTheme(content: @Composable () -> Unit) {
     val scheme = androidx.compose.material3.MaterialTheme.colorScheme
     val dark = io.github.anshuly315.gunjan.ui.theme.LocalIsDarkTheme.current
     val glass = io.github.anshuly315.gunjan.ui.theme.LocalLiquidGlassEnabled.current

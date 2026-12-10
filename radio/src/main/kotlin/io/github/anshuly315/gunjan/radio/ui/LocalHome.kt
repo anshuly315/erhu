@@ -126,6 +126,19 @@ internal fun LocalHome(
     val stack = remember { mutableStateListOf<LPage>(LPage.Home) }
     val page = stack.last()
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
+    // "Go to album / artist / folder" from the Now Playing menu lands here.
+    val navRequest by LocalNav.request.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(navRequest) {
+        val target = navRequest ?: return@LaunchedEffect
+        LocalNav.request.value = null
+        stack.add(
+            when (target) {
+                is LocalNavTarget.Album -> LPage.Album(target.id)
+                is LocalNavTarget.Artist -> LPage.Artist(target.name)
+                is LocalNavTarget.Folder -> LPage.Folder(target.path)
+            },
+        )
+    }
     val byId = remember(all) { all.associateBy { it.id } }
     val albums = remember(all) { all.toAlbums() }
     val artists = remember(all) { all.toArtists() }
@@ -175,6 +188,7 @@ internal fun LocalHome(
         LPage.Home -> {
             // Pinching anywhere on Local home switches the Tracks section's view (same level as the
             // Songs page); the shelves above keep their own layout.
+            val columnScale = gridColumnScale()
             LazyColumn(Modifier.fillMaxSize().pinchLevel(level, ::setLevel), contentPadding = PaddingValues(bottom = bottomPadding)) {
                 item {
                     PageHeader("Local", null) { sortMenu() }
@@ -256,6 +270,7 @@ internal fun LocalHome(
                     art = { s, m, c -> LocalArt(s, m, c) },
                     trailing = { s -> if (s.id in favIds) Text("♥", color = Color(0xFFFF8FB1), fontSize = 18.sp, modifier = Modifier.padding(horizontal = 8.dp)) },
                     menu = { s, open, close -> SongMenu(s, open, close, library, favIds, playlists, sorted) },
+                    columnScale = columnScale,
                     onClick = { i -> play(sorted, i, "My music") },
                 )
             }
@@ -826,7 +841,10 @@ private fun AlbumPage(
     GroupMenu(menu, { menu = false }, songs, a.title, library, playlists, { _, _, _ -> }, subtitle = a.artist, artist = a.artist)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPadding)) {
         item {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            // A square header is taller than a phone on its side: cap it there and crop the cover.
+            val config = androidx.compose.ui.platform.LocalConfiguration.current
+            val landscape = config.screenWidthDp > config.screenHeightDp
+            Box(Modifier.fillMaxWidth().then(if (landscape) Modifier.height((config.screenHeightDp * 0.8f).dp) else Modifier.aspectRatio(1f))) {
                 LocalArt(songs.first(), Modifier.fillMaxSize(), 0.dp)
                 Box(
                     Modifier.matchParentSize().background(

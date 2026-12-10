@@ -1,5 +1,8 @@
 package io.github.anshuly315.gunjan.ui.screen.player.content
 
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -519,15 +522,27 @@ private fun AppleMusicMainView(
         // Where the cards start: under the status bar and the grabber row, or under the Desktop
         // dismiss button.
         val cardsTop = if (isAndroid) statusBarHeight + CARDS_TOP_ROW else DISMISS_BUTTON_INSET * 2 + DISMISS_BUTTON_SIZE
+        // Landscape: the cards take the left part of the page and the controls the right, instead
+        // of the controls (taller than a phone on its side) piling over the cards.
+        val sideBySide = cards != null && maxWidth > maxHeight
+        val cardsPaneWidth = if (sideBySide) maxWidth * CARDS_LANDSCAPE_FRACTION else maxWidth
 
         LeftToRight {
             if (cards != null) {
                 Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = cardsTop)
-                        .height((maxHeight - cardsTop - bottomContentHeightDp.dp).coerceAtLeast(CARDS_MIN_HEIGHT))
-                        .padding(vertical = 4.dp),
+                    if (sideBySide) {
+                        Modifier
+                            .width(cardsPaneWidth)
+                            .padding(top = cardsTop)
+                            .height(maxHeight - cardsTop)
+                            .padding(bottom = 12.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = cardsTop)
+                            .height((maxHeight - cardsTop - bottomContentHeightDp.dp).coerceAtLeast(CARDS_MIN_HEIGHT))
+                            .padding(vertical = 4.dp)
+                    },
                 ) {
                     ErhuCardDeck(
                         state = state,
@@ -631,7 +646,10 @@ private fun AppleMusicMainView(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier =
                     Modifier
-                        .align(Alignment.TopEnd)
+                        // Landscape: at the top end of the cards' side, clear of the controls.
+                        .align(Alignment.TopStart)
+                        .width(cardsPaneWidth)
+                        .wrapContentWidth(Alignment.End)
                         .padding(top = if (isAndroid) statusBarHeight + 4.dp else DISMISS_BUTTON_INSET + 6.dp, end = 14.dp),
             ) {
                 CardsSwitch(
@@ -704,9 +722,20 @@ private fun AppleMusicMainView(
         // for this same canvas-unfocused-overlay pattern.
         Box(
             modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
+                if (sideBySide) {
+                    // Landscape cards: the controls beside the cards, scrolling if the phone is too
+                    // short for all of them.
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .width(maxWidth - cardsPaneWidth)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = statusBarHeight + 8.dp)
+                } else {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                },
         ) {
             // Hung from the bottom of the page. Whatever height is left above it and below the
             // artwork is the mesh continuing the artwork's own colours.
@@ -1647,6 +1676,9 @@ private val CARDS_MIN_HEIGHT = 180.dp
  * here the title row lives below the cards, so the card is the artwork alone and can take more.
  */
 private const val CARDS_FRONT_WIDTH_FRACTION = 0.92f
+
+/** Share of a landscape page the cards take; the controls get the rest. */
+private const val CARDS_LANDSCAPE_FRACTION = 0.46f
 
 /** How much taller than wide the cards' artwork may be, so the cards cover more of the page. */
 private const val CARDS_MAX_TALLNESS = 1.2f

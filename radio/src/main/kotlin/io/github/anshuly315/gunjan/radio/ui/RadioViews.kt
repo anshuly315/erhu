@@ -208,6 +208,7 @@ internal fun <T> PinchCollection(
     onClick: (Int) -> Unit,
 ) {
     val l = level.intValue.coerceIn(0, LEVEL_MAX)
+    val cols = gridColumnScale()
     // Keyed by item, so a long press (and its open sheet) stays with its item if the list changes.
     val itemKey: ((Int, T) -> Any)? = key?.let { k -> { _, t -> k(t) } }
     Box(Modifier.fillMaxSize().pinchLevel(level, onLevel)) {
@@ -216,7 +217,7 @@ internal fun <T> PinchCollection(
             PinchCell(i, t, l, artSize, corner, sub, row, title, subtitle, art, trailing, menu, onClick)
         when (l) {
             0 ->
-                LazyVerticalGrid(GridCells.Fixed(2), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
+                LazyVerticalGrid(GridCells.Fixed(scaledColumns(2, cols)), contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding)) {
                     itemsIndexed(items, key = itemKey) { i, t -> cell(i, t, null, 0.dp, false, true) }
                 }
             1 ->
@@ -233,7 +234,7 @@ internal fun <T> PinchCollection(
                 }
             else ->
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (l == 4) 3 else 2),
+                    columns = GridCells.Fixed(scaledColumns(if (l == 4) 3 else 2, cols)),
                     contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding, start = 12.dp, end = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -257,6 +258,7 @@ internal fun <T> androidx.compose.foundation.lazy.LazyListScope.pinchItems(
     art: @Composable (T, Modifier, Dp) -> Unit,
     trailing: @Composable (T) -> Unit = {},
     menu: @Composable (T, Boolean, () -> Unit) -> Unit = { _, _, _ -> },
+    columnScale: Float = 1f,
     onClick: (Int) -> Unit,
 ) {
     val l = level.coerceIn(0, LEVEL_MAX)
@@ -270,7 +272,7 @@ internal fun <T> androidx.compose.foundation.lazy.LazyListScope.pinchItems(
                 }
             }
         else -> {
-            val per = when (l) { 0 -> 2; 4 -> 3; else -> 2 }
+            val per = scaledColumns(when (l) { 0 -> 2; 4 -> 3; else -> 2 }, columnScale)
             val rows = items.indices.chunked(per)
             itemsIndexed(rows) { _, idx ->
                 Row(
@@ -330,3 +332,14 @@ internal fun StationCollection(
         onClick = onPlay,
     )
 }
+
+
+/**
+ * How many times wider than a phone held upright the screen is (1 on a phone, about 2 on a phone
+ * on its side), so a grid adds columns instead of blowing its tiles up in landscape.
+ */
+@Composable
+internal fun gridColumnScale(): Float =
+    (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 400f).coerceAtLeast(1f)
+
+internal fun scaledColumns(base: Int, scale: Float): Int = (base * scale).toInt().coerceAtLeast(base)
