@@ -20,7 +20,7 @@ object IcyReader {
                     c.connectTimeout = 6000
                     c.readTimeout = 8000
                     c.setRequestProperty("Icy-MetaData", "1")
-                    c.setRequestProperty("User-Agent", "SimpMusic-Radio/1.0")
+                    c.setRequestProperty("User-Agent", "Gunjan/1.0")
                     val interval = c.getHeaderField("icy-metaint")?.toIntOrNull() ?: return@runCatching null
                     if (interval <= 0) return@runCatching null
                     val input = c.inputStream

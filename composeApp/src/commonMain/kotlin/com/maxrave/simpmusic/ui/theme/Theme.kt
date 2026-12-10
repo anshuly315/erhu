@@ -142,7 +142,7 @@ fun AppTheme(
     customThemeColor: Color? = null,
     artworkThemeColor: Color? = null,
     liquidGlassEnabled: Boolean = true,
-    appLook: AppLook = AppLook.SWAR,
+    appLook: AppLook = AppLook.GUNJAN,
     content:
         @Composable()
         () -> Unit,

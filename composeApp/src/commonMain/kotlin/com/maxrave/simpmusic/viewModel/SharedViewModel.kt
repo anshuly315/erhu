@@ -1262,7 +1262,7 @@ class SharedViewModel(
         // startup, can never miss a check that is already under way but not yet marked.
         _isCheckingUpdate.value = true
         viewModelScope.launch {
-            // Swar publishes on GitHub only, whatever channel an older install stored.
+            // Gunjan publishes on GitHub only, whatever channel an older install stored.
             val updateChannel = DataStoreManager.GITHUB
             dataStoreManager.putString(
                 "CheckForUpdateAt",
@@ -2119,7 +2119,7 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.putString(GLASS_STRENGTH_KEY, value.coerceIn(0f, 1f).toString()) }
     }
 
-    /** Settings → User interface → App look (Swar, erhu or Zenith), stored as [AppLook.key]. */
+    /** Settings → User interface → App look (Gunjan, erhu or Zenith), stored as [AppLook.key]. */
     fun getAppLook() =
         dataStoreManager.getString(com.maxrave.simpmusic.ui.theme.AppLook.STORE_KEY).map {
             com.maxrave.simpmusic.ui.theme.AppLook.fromKey(it)

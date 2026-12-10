@@ -221,7 +221,7 @@ class MainActivity : AppCompatActivity() {
             ExistingPeriodicWorkPolicy.KEEP,
             request,
         )
-        // Swar: SimpMusic's blog feed is not followed. Cancel a worker an older install scheduled.
+        // Gunjan: SimpMusic's blog feed is not followed. Cancel a worker an older install scheduled.
         WorkManager.getInstance(this).cancelUniqueWork("Blog RSS Worker")
 
         if (!EasyPermissions.hasPermissions(this, Manifest.permission.POST_NOTIFICATIONS)) {

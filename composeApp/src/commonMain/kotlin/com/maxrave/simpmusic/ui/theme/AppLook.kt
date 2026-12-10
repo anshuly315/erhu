@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 /**
  * The app's whole look, chosen in Settings → User interface → App look, independent of the Now
  * Playing style:
- * - [SWAR]: SimpMusic's Material You look, the scheme generated from the theme colour, Poppins.
+ * - [GUNJAN]: the Material You look from SimpMusic, the scheme generated from the theme colour, Poppins.
  * - [ERHU]: erhu's graphite theme (its Default Dark and Light palettes: near-black and near-white
  *   neutrals with a monochrome accent), its corner radii and the system font.
  * - [ZENITH]: Zenith's Apple Music look: pure black (or white) pages on Apple's system greys, one
@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 enum class AppLook(
     val key: String,
 ) {
-    SWAR("SWAR"),
+    GUNJAN("GUNJAN"),
     ERHU("ERHU"),
     ZENITH("ZENITH"),
     ;
@@ -40,11 +40,12 @@ enum class AppLook(
     companion object {
         const val STORE_KEY = "app_look"
 
-        fun fromKey(key: String?): AppLook = entries.firstOrNull { it.key == key } ?: SWAR
+        // "SWAR" is what the look was stored as before the app was renamed Gunjan.
+        fun fromKey(key: String?): AppLook = if (key == "SWAR") GUNJAN else entries.firstOrNull { it.key == key } ?: GUNJAN
     }
 }
 
-val LocalAppLook = staticCompositionLocalOf { AppLook.SWAR }
+val LocalAppLook = staticCompositionLocalOf { AppLook.GUNJAN }
 
 /** The look in effect, for components that change shape or type with it. */
 val currentAppLook: AppLook
@@ -249,7 +250,7 @@ private val ZenithShapes =
 
 internal fun AppLook.shapes(): Shapes =
     when (this) {
-        AppLook.SWAR -> Shapes()
+        AppLook.GUNJAN -> Shapes()
         AppLook.ERHU -> ErhuShapes
         AppLook.ZENITH -> ZenithShapes
     }
@@ -275,7 +276,7 @@ internal fun AppLook.letterSpacing(
     title: Boolean,
 ): TextUnit =
     when (this) {
-        AppLook.SWAR -> TextUnit.Unspecified
+        AppLook.GUNJAN -> TextUnit.Unspecified
         AppLook.ERHU ->
             when {
                 fontSize <= 14f -> if (title) 0.1.sp else 0.25.sp

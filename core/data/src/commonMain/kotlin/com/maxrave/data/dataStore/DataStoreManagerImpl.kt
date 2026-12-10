@@ -1252,7 +1252,7 @@ internal class DataStoreManagerImpl(
 
     override val autoCheckForUpdates =
         settingsDataStore.data.map { preferences ->
-            // Swar: off until the user turns it on in Settings.
+            // Gunjan: off until the user turns it on in Settings.
             preferences[AUTO_CHECK_FOR_UPDATES] ?: FALSE
         }
 

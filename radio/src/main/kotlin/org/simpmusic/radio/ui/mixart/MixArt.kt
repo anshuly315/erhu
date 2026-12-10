@@ -1,7 +1,7 @@
 // Generative art: positions, sizes, alphas and colours are the design itself, not magic numbers.
 @file:Suppress("MagicNumber")
 
-// Ported from erhu (github.com/lochanpthakke/erhu, GPL-3.0). Swar keys the art by its own mix keys.
+// Ported from erhu (github.com/lochanpthakke/erhu, GPL-3.0). Gunjan keys the art by its own mix keys.
 package org.simpmusic.radio.ui.mixart
 
 import kotlin.math.PI
@@ -63,7 +63,7 @@ data class MixArt(
         }
 
         /**
-         * Each of Swar's smart mixes takes the art direction of erhu's mix closest to it; a mix this
+         * Each of Gunjan's smart mixes takes the art direction of erhu's mix closest to it; a mix this
          * table does not know (a new one) draws from every palette and composition.
          */
         fun direction(key: String): Direction =

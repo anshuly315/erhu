@@ -457,7 +457,7 @@ fun HomeScreen(
             }
         }
     }
-    // Swar: SimpMusic's review, blog, star and share-lyrics prompts are never shown.
+    // Gunjan: SimpMusic's review, blog, star and share-lyrics prompts are never shown.
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
         showReviewDialog = false
         showFootgunsDialog = false

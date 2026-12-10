@@ -26,7 +26,7 @@ import simpmusic.composeapp.generated.resources.poppins_medium
 @Composable
 fun fontFamily(look: AppLook = LocalAppLook.current): FontFamily =
     when (look) {
-        AppLook.SWAR ->
+        AppLook.GUNJAN ->
             FontFamily(
                 Font(Res.font.poppins_medium, FontWeight.Normal, FontStyle.Normal),
             )
@@ -182,7 +182,7 @@ fun typo(
                 ),
             // ...
         )
-    return if (look == AppLook.SWAR) typo else typo.withTracking(look)
+    return if (look == AppLook.GUNJAN) typo else typo.withTracking(look)
 }
 
 /** Each style's letter spacing as [look] sets text of its size (see [AppLook.letterSpacing]). */

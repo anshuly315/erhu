@@ -259,7 +259,7 @@ fun LibrarySyncLoginPrompt(sharedViewModel: SharedViewModel) {
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
-    val appLook by sharedViewModel.getAppLook().collectAsStateWithLifecycle(com.maxrave.simpmusic.ui.theme.AppLook.SWAR)
+    val appLook by sharedViewModel.getAppLook().collectAsStateWithLifecycle(com.maxrave.simpmusic.ui.theme.AppLook.GUNJAN)
     AppTheme(
         appLook = appLook,
         themeMode = themeMode,
