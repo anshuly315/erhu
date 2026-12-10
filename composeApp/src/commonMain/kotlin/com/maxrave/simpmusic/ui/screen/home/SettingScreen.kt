@@ -811,7 +811,7 @@ fun SettingScreen(
                         .collectAsStateWithLifecycle(com.maxrave.simpmusic.ui.theme.AppLook.SWAR)
                     val appLookLabels =
                         listOf(
-                            com.maxrave.simpmusic.ui.theme.AppLook.SWAR to "Swar · Material You, colour from your theme",
+                            com.maxrave.simpmusic.ui.theme.AppLook.SWAR to "Gunjan · Material You, colour from your theme",
                             com.maxrave.simpmusic.ui.theme.AppLook.ERHU to "erhu · graphite, monochrome",
                             com.maxrave.simpmusic.ui.theme.AppLook.ZENITH to "Zenith · Apple Music black, one accent colour",
                         )
