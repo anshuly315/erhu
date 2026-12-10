@@ -20,7 +20,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.anshuly315.swar"
+        applicationId = "io.github.anshuly315.gunjan"
         minSdk = 26
         targetSdk = 36
         versionCode =

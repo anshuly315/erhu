@@ -58,7 +58,7 @@
         </intent>
     </queries>
     <queries>
-        <package android:name="io.github.anshuly315.swar" />
+        <package android:name="io.github.anshuly315.gunjan" />
     </queries>
     <queries>
         <intent>

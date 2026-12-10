@@ -7,7 +7,7 @@
         android:shortcutShortLabel="@string/home">
         <intent
             android:targetClass="io.github.anshuly315.gunjan.MainActivity"
-            android:targetPackage="io.github.anshuly315.swar"
+            android:targetPackage="io.github.anshuly315.gunjan"
             android:action="io.github.anshuly315.gunjan.action.HOME" />
     </shortcut>
     <shortcut
@@ -17,7 +17,7 @@
         android:shortcutShortLabel="@string/search">
         <intent
             android:targetClass="io.github.anshuly315.gunjan.MainActivity"
-            android:targetPackage="io.github.anshuly315.swar"
+            android:targetPackage="io.github.anshuly315.gunjan"
             android:action="io.github.anshuly315.gunjan.action.SEARCH" />
     </shortcut>
     <shortcut
@@ -27,7 +27,7 @@
         android:shortcutShortLabel="@string/library">
         <intent
             android:targetClass="io.github.anshuly315.gunjan.MainActivity"
-            android:targetPackage="io.github.anshuly315.swar"
+            android:targetPackage="io.github.anshuly315.gunjan"
             android:action="io.github.anshuly315.gunjan.action.LIBRARY" />
     </shortcut>
 </shortcuts>
