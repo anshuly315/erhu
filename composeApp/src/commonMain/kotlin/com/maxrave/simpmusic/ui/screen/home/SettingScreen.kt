@@ -378,7 +378,6 @@ import simpmusic.composeapp.generated.resources.now_playing_style
 import simpmusic.composeapp.generated.resources.now_playing_style_apple_music
 import simpmusic.composeapp.generated.resources.now_playing_style_soundcloud
 import simpmusic.composeapp.generated.resources.now_playing_style_erhu_cards
-import simpmusic.composeapp.generated.resources.now_playing_style_erhu_glass
 import simpmusic.composeapp.generated.resources.now_playing_style_m3_expressive
 import simpmusic.composeapp.generated.resources.now_playing_style_spotify
 import simpmusic.composeapp.generated.resources.ok
@@ -853,18 +852,21 @@ fun SettingScreen(
                                 stringResource(Res.string.now_playing_style_apple_music) + requiresAndroid12,
                             DataStoreManager.NOW_PLAYING_STYLE_SOUNDCLOUD to stringResource(Res.string.now_playing_style_soundcloud),
                             DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS to stringResource(Res.string.now_playing_style_erhu_cards),
-                            DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS to stringResource(Res.string.now_playing_style_erhu_glass) + requiresAndroid12,
                         )
+                    // The old separate erhu Glass style is now the Cards style's blurred background,
+                    // chosen on the player itself, so it reads as Cards here.
+                    val shownNowPlayingStyle =
+                        if (nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS) DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS else nowPlayingStyle
                     SettingItem(
                         title = stringResource(Res.string.now_playing_style),
-                        subtitle = (nowPlayingStyleLabels.firstOrNull { it.first == nowPlayingStyle } ?: nowPlayingStyleLabels.first()).second,
+                        subtitle = (nowPlayingStyleLabels.firstOrNull { it.first == shownNowPlayingStyle } ?: nowPlayingStyleLabels.first()).second,
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
                                     title = runBlocking { getString(Res.string.now_playing_style) },
                                     selectOne =
                                         SettingAlertState.SelectData(
-                                            listSelect = nowPlayingStyleLabels.map { (it.first == nowPlayingStyle) to it.second },
+                                            listSelect = nowPlayingStyleLabels.map { (it.first == shownNowPlayingStyle) to it.second },
                                         ),
                                     confirm =
                                         runBlocking { getString(Res.string.change) } to { state ->

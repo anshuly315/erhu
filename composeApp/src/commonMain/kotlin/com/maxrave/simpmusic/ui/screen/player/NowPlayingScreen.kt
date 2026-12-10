@@ -1010,10 +1010,11 @@ fun NowPlayingScreenContent(
             )
 
         DataStoreManager.NOW_PLAYING_STYLE_ERHU_CARDS ->
-            NowPlayingContentErhu(state = state, actions = actions, glass = false)
+            NowPlayingContentErhu(state = state, actions = actions)
 
         DataStoreManager.NOW_PLAYING_STYLE_ERHU_GLASS ->
-            NowPlayingContentErhu(state = state, actions = actions, glass = true)
+            // The old separate Glass style: the same erhu player, starting on the blurred background.
+            NowPlayingContentErhu(state = state, actions = actions, glassByDefault = true)
 
         else ->
             NowPlayingContentSpotify(

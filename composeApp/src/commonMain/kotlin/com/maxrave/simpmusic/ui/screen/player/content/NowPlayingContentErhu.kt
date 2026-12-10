@@ -82,6 +82,7 @@ import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Favorite
 import com.maxrave.simpmusic.ui.icon.FavoriteBorder
 import com.maxrave.simpmusic.ui.icon.Add
+import com.maxrave.simpmusic.ui.icon.BlurOn
 import com.maxrave.simpmusic.ui.icon.Layers
 import com.maxrave.simpmusic.ui.icon.ViewCarousel
 import com.maxrave.simpmusic.ui.icon.OpenInFull
@@ -107,15 +108,16 @@ private val LyricMarker = Regex("<\\d+:\\d+(\\.\\d+)?>")
  * gradient behind, then time / queue position, seek line, transport with a round pink play button,
  * a small action row and a Lyrics card at the bottom. The swipe is the shell's artwork pager.
  *
- * [glass] = false: the page is the artwork's own gradient. [glass] = true: the blurred artwork
- * under the same layout, with glass panels.
+ * The page behind the cards is a choice made on the player itself (the blur button): the song's own
+ * gradient, or the blurred artwork with see-through glass cards. [glassByDefault] only decides it
+ * until the button is first used, so anyone who had picked the old separate Glass style keeps it.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingContentErhu(
     state: NowPlayingContentState,
     actions: NowPlayingContentActions,
-    glass: Boolean,
+    glassByDefault: Boolean = false,
 ) {
     val seed = state.startColor.value
     val colors = rememberErhuColors(state.screenData.bitmap, seed)
@@ -125,6 +127,13 @@ fun NowPlayingContentErhu(
     val dataStore = koinInject<DataStoreManager>()
     val storedLayout by dataStore.getString(ERHU_STACKED_KEY).collectAsStateWithLifecycle(initialValue = null)
     val stacked = storedLayout != ERHU_LAYOUT_CAROUSEL
+    val storedBackground by dataStore.getString(ERHU_BACKGROUND_KEY).collectAsStateWithLifecycle(initialValue = null)
+    val glass =
+        when (storedBackground) {
+            ERHU_BACKGROUND_BLUR -> true
+            ERHU_BACKGROUND_GRADIENT -> false
+            else -> glassByDefault
+        }
     val layoutScope = rememberCoroutineScope()
     val stack = remember { androidx.compose.animation.core.Animatable(if (stacked) 1f else 0f) }
     androidx.compose.runtime.LaunchedEffect(stacked) { stack.animateTo(if (stacked) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 240f)) }
@@ -203,7 +212,13 @@ fun NowPlayingContentErhu(
                             // Add to playlist under shuffle, the stack toggle under play, the queue under repeat.
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Slot { SmallIcon(active = false, onClick = actions.onShowAddToPlaylist) { Icon(SimpIcons.Add, "Add to playlist", tint = colors.content) } }
-                                Slot {}
+                                Slot {
+                                    SmallIcon(active = glass, onClick = {
+                                        layoutScope.launch { dataStore.putString(ERHU_BACKGROUND_KEY, if (glass) ERHU_BACKGROUND_GRADIENT else ERHU_BACKGROUND_BLUR) }
+                                    }) {
+                                        Icon(SimpIcons.BlurOn, if (glass) "Song colour background" else "Blurred artwork background", tint = colors.content, modifier = Modifier.size(22.dp))
+                                    }
+                                }
                                 Slot {
                                     SmallIcon(active = false, onClick = {
                                         layoutScope.launch { dataStore.putString(ERHU_STACKED_KEY, if (stacked) ERHU_LAYOUT_CAROUSEL else ERHU_LAYOUT_STACKED) }
@@ -436,6 +451,11 @@ private const val TRANSIT_SINK = 0.05f
 private const val ERHU_STACKED_KEY = "erhu_cards_layout"
 private const val ERHU_LAYOUT_STACKED = "stacked"
 private const val ERHU_LAYOUT_CAROUSEL = "carousel"
+
+/** DataStore key and values for the page behind the cards: the song's gradient or the blurred artwork. */
+private const val ERHU_BACKGROUND_KEY = "erhu_cards_background"
+private const val ERHU_BACKGROUND_GRADIENT = "gradient"
+private const val ERHU_BACKGROUND_BLUR = "blur"
 
 /**
  * erhu's depth carousel, as a transform on the shell's pager pages: a card [distance] places from
