@@ -66,6 +66,9 @@ interface LyricsCanvasRepository {
         duration: Int?,
     ): Flow<Resource<Lyrics>>
 
+    /** Every LRCLIB result for a free-text search, for picking lyrics by hand. */
+    fun searchLyricsCandidates(query: String): Flow<Resource<List<com.maxrave.domain.data.model.metadata.LyricsCandidate>>>
+
     fun getBetterLyrics(
         artist: String,
         track: String,

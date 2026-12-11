@@ -424,6 +424,13 @@ internal class MediaServiceHandlerImpl(
                 .collect { effects -> player.setAudioEffects(effects) }
         }
         backgroundScope.launch {
+            dataStoreManager
+                .getString(com.maxrave.domain.data.player.SoundTuning.KEY)
+                .map { com.maxrave.domain.data.player.SoundTuning.decode(it) }
+                .distinctUntilChanged()
+                .collect { player.setSoundTuning(it) }
+        }
+        backgroundScope.launch {
             combine(
                 dataStoreManager.eightDEnabled,
                 dataStoreManager.eightDDirection,

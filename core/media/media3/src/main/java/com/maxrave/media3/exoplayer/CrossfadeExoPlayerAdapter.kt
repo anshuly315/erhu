@@ -192,6 +192,11 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var internalAudioEffects: AudioEffects = AudioEffects.NONE
 
+    /** Tone, balance, width and limiter; sampled per buffer like the equalizer curve. */
+    @Volatile
+    private var internalSoundTuning: com.maxrave.domain.data.player.SoundTuning =
+        com.maxrave.domain.data.player.SoundTuning.NEUTRAL
+
     private val eightDOrbit = EightDOrbit()
     override val eightDAvailable: StateFlow<Boolean> = MutableStateFlow(true)
 
@@ -415,6 +420,41 @@ internal class CrossfadeExoPlayerAdapter(
     private var retryVideoId: String? = null
     private val maxRetryCount = 2
 
+    /**
+     * Live radio: a dropped connection or a stream the server closed is retried with a growing
+     * wait (1, 2, 4, 8, 16, then every 30 s) instead of stopping, the way Non Stop Radio keeps a
+     * station going through a tunnel. The spinner shows while it waits. Reset once audio plays.
+     */
+    private var stationReconnects = 0
+    private var stationReconnectJob: Job? = null
+    private val maxStationReconnects = 12
+
+    private fun reconnectStationIfLive(reason: String): Boolean {
+        val id = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId ?: return false
+        if (!com.maxrave.domain.data.radio.RadioStreams.isStation(id)) return false
+        if (stationReconnects >= maxStationReconnects) {
+            Logger.w(TAG, "Station $id: giving up after $stationReconnects reconnects")
+            return false
+        }
+        stationReconnects++
+        val waitMs = (1_000L shl (stationReconnects - 1).coerceAtMost(5)).coerceAtMost(30_000L)
+        Logger.w(TAG, "Station $id: $reason, reconnecting in ${waitMs}ms (attempt $stationReconnects)")
+        if (!cachedIsLoading) {
+            cachedIsLoading = true
+            listeners.forEach { it.onIsLoadingChanged(true) }
+        }
+        stationReconnectJob?.cancel()
+        stationReconnectJob =
+            coroutineScope.launch {
+                kotlinx.coroutines.delay(waitMs)
+                // The user moved on (or another station was chosen) meanwhile: nothing to do.
+                if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != id) return@launch
+                if (internalState == InternalState.PAUSED || internalState == InternalState.IDLE) return@launch
+                loadAndPlayTrackInternal(localCurrentMediaItemIndex, 0L, shouldPlay = true)
+            }
+        return true
+    }
+
     // ========== AutoMix Metadata Cache ==========
     // videoId -> audio analysis data from Tidal (populated externally when 320kbps stream is fetched)
     private val audioMetaCache = ConcurrentHashMap<String, SongAudioMeta>()
@@ -599,6 +639,7 @@ internal class CrossfadeExoPlayerAdapter(
         val sleepFade = SleepFadeAudioProcessor { internalSleepFadeFactor }
         val equalizer = EqualizerAudioProcessor { internalEqualizerCurve }
         val echo = EchoAudioProcessor { internalAudioEffects }
+        val tone = com.maxrave.media3.audio.SoundTuningAudioProcessor { internalSoundTuning }
         val reverb = ConvolutionReverbAudioProcessor { internalAudioEffects }
         val eightD = EightDAudioProcessor(eightDOrbit)
 
@@ -625,7 +666,7 @@ internal class CrossfadeExoPlayerAdapter(
                                 // than the other way round. The sleep fade is the master
                                 // attenuation; only the 8D pan, a gain matrix it commutes with,
                                 // comes after it (see below).
-                                arrayOf(equalizer, echo, reverb, crossfadeFilter, sleepFade),
+                                arrayOf(equalizer, tone, echo, reverb, crossfadeFilter, sleepFade),
                                 SilenceSkippingAudioProcessor(
                                     2_000_000,
                                     (20_000 / 2_000_000).toFloat(),
@@ -1552,6 +1593,10 @@ internal class CrossfadeExoPlayerAdapter(
         internalAudioEffects = effects
     }
 
+    override fun setSoundTuning(tuning: com.maxrave.domain.data.player.SoundTuning) {
+        internalSoundTuning = tuning
+    }
+
     override fun setEightD(effect: EightDEffect?) {
         eightDOrbit.setEffect(effect)
     }
@@ -1874,6 +1919,8 @@ internal class CrossfadeExoPlayerAdapter(
                     when (playbackState) {
                         Player.STATE_ENDED -> {
                             Logger.d(TAG, "End of stream reached")
+                            // A live station never ends on its own: the server closed the stream.
+                            if (player == currentPlayer && reconnectStationIfLive("stream closed")) return
                             // Repeat One replays this track, so its end is not the end of playback.
                             if (hasNextMediaItem() || internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE) {
                                 forwardingPlayer.suppressPlaybackEnded = true
@@ -1897,6 +1944,7 @@ internal class CrossfadeExoPlayerAdapter(
                             // Reset retry counter on successful playback
                             retryCount = 0
                             retryVideoId = null
+                            if (player == currentPlayer) stationReconnects = 0
                         }
 
                         Player.STATE_BUFFERING -> {
@@ -1995,6 +2043,15 @@ internal class CrossfadeExoPlayerAdapter(
                         }
                         Logger.e(TAG, "Max retries ($maxRetryCount) exhausted for $currentVideoId")
                     }
+
+                    // Network trouble on a live station (connection lost, timed out, server
+                    // hiccup): keep trying rather than stop. Bad data (3xxx) and decoder errors
+                    // (4xxx) are not network trouble, so those still surface.
+                    val networkTrouble =
+                        error.errorCode in 2000..2999 ||
+                            error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
+                            error.errorCode == PlaybackException.ERROR_CODE_TIMEOUT
+                    if (networkTrouble && reconnectStationIfLive(error.errorCodeName)) return
 
                     propagatePlayerError(error)
                 }

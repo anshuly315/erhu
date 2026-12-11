@@ -12,7 +12,7 @@ kotlin {
 }
 
 android {
-    namespace = "org.simpmusic.radio"
+    namespace = "io.github.anshuly315.gunjan.radio"
     compileSdk = 37
 
     defaultConfig {

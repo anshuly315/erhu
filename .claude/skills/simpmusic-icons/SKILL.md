@@ -5,7 +5,7 @@ description: Add or change an icon in SimpMusic. Every icon is a generated Mater
 
 # SimpMusic Icons
 
-Icons live in `composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/icon/`, one file per
+Icons live in `composeApp/src/commonMain/kotlin/io/github/anshuly315/gunjan/ui/icon/`, one file per
 icon, each declaring `val SimpIcons.<Name>: ImageVector`.
 
 Two things are deliberately absent and must not come back:
@@ -31,7 +31,7 @@ the on state and the distinction is lost.
 
 Then edit the downloaded file:
 
-1. `package com.example.test` → `package com.maxrave.simpmusic.ui.icon`
+1. `package com.example.test` → `package io.github.anshuly315.gunjan.ui.icon`
 2. `public val <symbol_name>: ImageVector` → `val SimpIcons.<PascalName>: ImageVector`
 3. Rename the backing field `_<symbol_name>` → `_<PascalName>`, and `name = "<symbol_name>"` → `"<PascalName>"`
 4. Never add `autoMirror = true` to `ImageVector.Builder(...)`: in right-to-left languages only text
@@ -44,8 +44,8 @@ Then edit the downloaded file:
 ## Using an icon
 
 ```kotlin
-import com.maxrave.simpmusic.ui.icon.PlayArrow   // per-icon import, required
-import com.maxrave.simpmusic.ui.icon.SimpIcons
+import io.github.anshuly315.gunjan.ui.icon.PlayArrow   // per-icon import, required
+import io.github.anshuly315.gunjan.ui.icon.SimpIcons
 
 Icon(SimpIcons.PlayArrow, contentDescription = null)
 ```

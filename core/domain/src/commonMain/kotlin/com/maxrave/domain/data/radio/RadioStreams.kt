@@ -23,6 +23,9 @@ object RadioStreams {
     /** A phone music file (not a station, not a podcast episode). */
     fun isPhoneSong(mediaId: String?): Boolean = isLocal(mediaId) && !isPodcast(mediaId)
 
+    /** A live internet radio station (not a phone file or a podcast episode). */
+    fun isStation(mediaId: String?): Boolean = isRadio(mediaId) && !isLocal(mediaId)
+
     /** A real song: a YouTube track or a phone music file. Stations and episodes are not. */
     fun isSong(mediaId: String?): Boolean = !isRadio(mediaId) || isPhoneSong(mediaId)
 
@@ -37,4 +40,17 @@ object RadioStreams {
     }
 
     fun urlFor(radioId: String): String? = streams[radioId]
+
+    /**
+     * The URI to open for a radio id: the registered stream, or for a phone file its MediaStore content URI.
+     * The registry lives in memory, so after a restart (a restored queue) only the second half can answer,
+     * and the bare "radio:local-<id>" must never reach the player: no data source can open that scheme.
+     */
+    fun playableUri(radioId: String): String? =
+        urlFor(radioId)
+            ?: if (isLocal(radioId)) {
+                radioId.removePrefix(PREFIX + "local-").toLongOrNull()?.let { "content://media/external/audio/media/$it" }
+            } else {
+                null
+            }
 }

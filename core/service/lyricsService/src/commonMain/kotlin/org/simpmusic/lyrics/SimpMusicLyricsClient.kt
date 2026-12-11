@@ -132,6 +132,15 @@ class SimpMusicLyricsClient {
         lrclibObject?.let { parseLrclibLyrics(it) }
     }
 
+    /** Every LRCLIB record for a free-text query, each with its parsed lyrics, for a manual pick. */
+    suspend fun searchLrclibCandidates(query: String) =
+        runCatching {
+            lyricsService
+                .searchLrclibLyrics(q_track = query.trim(), q_artist = "")
+                .body<List<LrclibObject>>()
+                .mapNotNull { record -> parseLrclibLyrics(record)?.let { record to it } }
+        }
+
     suspend fun searchBetterLyrics(
         q_track: String,
         q_artist: String,
@@ -300,11 +309,19 @@ internal fun selectLrclibLyricsRecord(
     records: List<LrclibObject>,
     duration: Int?,
 ): LrclibObject? {
-    val candidates =
+    // A record within 3 s is almost surely this recording; 10 s still allows a different edit.
+    // Within the closest tier that has anything: word sync, then line sync, then plain text.
+    val tiers =
         if (duration != null) {
-            records.filter { abs(it.duration.toInt() - duration) <= 10 }
+            listOf(
+                records.filter { abs(it.duration.toInt() - duration) <= 3 },
+                records.filter { abs(it.duration.toInt() - duration) <= 10 },
+            )
         } else {
-            records
+            listOf(records)
         }
-    return candidates.firstOrNull { it.hasWordSync } ?: candidates.firstOrNull()
+    val candidates = tiers.firstOrNull { tier -> tier.any { !it.instrumental } } ?: tiers.last()
+    return candidates.firstOrNull { it.hasWordSync }
+        ?: candidates.firstOrNull { !it.syncedLyrics.isNullOrBlank() }
+        ?: candidates.firstOrNull()
 }

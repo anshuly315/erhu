@@ -23,7 +23,7 @@ plugins {
 val androidAppDir = rootProject.file("androidApp")
 
 android {
-    namespace = "com.maxrave.simpmusic"
+    namespace = "io.github.anshuly315.gunjan"
     compileSdk = 37
 
     defaultConfig {

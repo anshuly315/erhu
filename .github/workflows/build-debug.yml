@@ -49,9 +49,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           APK=$(ls androidApp/build/outputs/apk/debug/*arm64*.apk androidApp/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
-          cp "$APK" SimpMusic-erhu-debug-arm64.apk
+          cp "$APK" Gunjan-debug-arm64.apk
           gh release delete latest-debug --yes --cleanup-tag || true
-          gh release create latest-debug SimpMusic-erhu-debug-arm64.apk --prerelease \
+          gh release create latest-debug Gunjan-debug-arm64.apk --prerelease \
             --title "Latest debug build" --notes "Built from ${{ github.sha }}. Download the .apk directly and install."
 
       - name: Upload APK

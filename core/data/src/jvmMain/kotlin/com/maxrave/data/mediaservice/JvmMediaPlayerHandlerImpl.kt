@@ -233,7 +233,7 @@ class JvmMediaPlayerHandlerImpl(
                 "SimpMusic",
                 // MPRIS DesktopEntry: GNOME takes the media widget's icon from "<this>.desktop",
                 // so it must name the file the AppImage's AppRun installs (desktopApp/build.gradle.kts).
-                "com-maxrave-simpmusic-MainKt",
+                "io-github-anshuly315-gunjan-MainKt",
             )
         }
     }

@@ -16,11 +16,11 @@ plugins {
 android {
     val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
-    namespace = "com.maxrave.simpmusic"
+    namespace = "io.github.anshuly315.gunjan"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.github.anshuly315.swar"
+        applicationId = "io.github.anshuly315.gunjan"
         minSdk = 26
         targetSdk = 36
         versionCode =
@@ -87,6 +87,18 @@ android {
         }
     }
 
+    // One fixed debug key for every CI build, so each debug APK installs over the last
+    // one. Without it every GitHub runner makes a fresh random debug key and Android
+    // refuses the update (INSTALL_FAILED_UPDATE_INCOMPATIBLE). A debug key is not a secret.
+    signingConfigs {
+        create("gunjanDebug") {
+            storeFile = file("gunjan-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -108,6 +120,7 @@ android {
             isMinifyEnabled = false
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            signingConfig = signingConfigs.getByName("gunjanDebug")
         }
     }
     compileOptions {

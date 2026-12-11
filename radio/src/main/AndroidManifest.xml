@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Local's "Set as ringtone": Android asks the user to allow it on its own settings page first. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <application>
         <receiver
-            android:name="org.simpmusic.radio.data.RadioAlarmReceiver"
+            android:name="io.github.anshuly315.gunjan.radio.data.RadioAlarmReceiver"
             android:exported="false" />
     </application>
 </manifest>

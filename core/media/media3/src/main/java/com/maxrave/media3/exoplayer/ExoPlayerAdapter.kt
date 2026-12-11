@@ -559,7 +559,11 @@ fun GenericMediaItem.toMedia3MediaItem(): MediaItem {
 
     if (com.maxrave.domain.data.radio.RadioStreams.isRadio(mediaId)) {
         // A radio station opens its stream URL directly and is never cached.
-        builder.setUri(com.maxrave.domain.data.radio.RadioStreams.urlFor(mediaId) ?: uri ?: mediaId)
+        builder.setUri(
+            com.maxrave.domain.data.radio.RadioStreams.playableUri(mediaId)
+                ?: uri?.takeUnless { com.maxrave.domain.data.radio.RadioStreams.isRadio(it) || it == "null" }
+                ?: mediaId,
+        )
         return builder.build()
     }
     uri?.let { builder.setUri(it) }
