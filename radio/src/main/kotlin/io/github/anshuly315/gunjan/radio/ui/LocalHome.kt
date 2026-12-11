@@ -430,7 +430,6 @@ internal fun LocalHome(
     }
     }
     }
-    }
 }
 
 @Composable
