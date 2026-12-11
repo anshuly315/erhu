@@ -42,6 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -139,6 +143,10 @@ internal fun LocalHome(
     val playlists by library.playlists.collectAsState()
     val stack = remember { mutableStateListOf<LPage>(LPage.Home) }
     val page = stack.last()
+    // The tapped shortcut's circle (window bounds), flying up to become the next page's header.
+    var fly by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val badge = remember(page) { headerBadgeFor(page)?.also { it.arrived = fly == null } }
+    var hostPos by remember { mutableStateOf(Offset.Zero) }
     BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
     // "Go to album / artist / folder" from the Now Playing menu lands here.
     val navRequest by LocalNav.request.collectAsState()
@@ -198,7 +206,8 @@ internal fun LocalHome(
     fun setGenreLevel(l: Int) { genreLevel.intValue = l; viewPrefs.edit().putInt("level_genres", l).apply() }
 
     ProvideLocalDeleter(library, { ids -> player.removeFromQueue(ids); onDeleted(ids) }) {
-    CompositionLocalProvider(LocalActionsLocal provides actions) {
+    CompositionLocalProvider(LocalActionsLocal provides actions, LocalHeaderBadge provides badge) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { hostPos = it.positionInWindow() }) {
     when (page) {
         LPage.Home -> {
             // Pinching anywhere on Local home switches the Tracks section's view (same level as the
@@ -220,13 +229,13 @@ internal fun LocalHome(
                 if (mixes.isNotEmpty()) item { MixHero(mixes, onOpen = { go(LPage.Mix(it.key)) }, onPlay = { play(it.songs, 0, it.title) }) }
                 item {
                     val shortcuts = buildList {
-                        add(Shortcut("Songs", LocalIcons.Audiotrack, LocalIcons.Audiotrack, Color(0xFF6EE7C8)) { go(LPage.Songs) })
-                        add(Shortcut("Albums", LocalIcons.AlbumOutline, LocalIcons.Album, Color(0xFFFFB86B)) { go(LPage.Albums) })
-                        add(Shortcut("Artists", LocalIcons.ArtistOutline, LocalIcons.Artist, Color(0xFF8EC5FF)) { go(LPage.Artists) })
+                        add(Shortcut("Songs", LocalIcons.Audiotrack, LocalIcons.Audiotrack, Color(0xFF6EE7C8)) { r -> fly = r; go(LPage.Songs) })
+                        add(Shortcut("Albums", LocalIcons.AlbumOutline, LocalIcons.Album, Color(0xFFFFB86B)) { r -> fly = r; go(LPage.Albums) })
+                        add(Shortcut("Artists", LocalIcons.ArtistOutline, LocalIcons.Artist, Color(0xFF8EC5FF)) { r -> fly = r; go(LPage.Artists) })
                         // Folders lives on the Folders pill at the top (tap: this page, long press: the picker).
-                        if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Piano, LocalIcons.Piano, Color(0xFFC9A2FF)) { go(LPage.Genres) })
-                        add(Shortcut("Playlists", LocalIcons.PlaylistPlay, LocalIcons.PlaylistPlay, Color(0xFF7FD6A5)) { go(LPage.Playlists) })
-                        add(Shortcut("Favourites", LocalIcons.FavoriteBorder, LocalIcons.Favorite, Color(0xFFFF8FB1)) { go(LPage.Favourites) })
+                        if (genres.isNotEmpty()) add(Shortcut("Genres", LocalIcons.Piano, LocalIcons.Piano, Color(0xFFC9A2FF)) { r -> fly = r; go(LPage.Genres) })
+                        add(Shortcut("Playlists", LocalIcons.PlaylistPlay, LocalIcons.PlaylistPlay, Color(0xFF7FD6A5)) { r -> fly = r; go(LPage.Playlists) })
+                        add(Shortcut("Favourites", LocalIcons.FavoriteBorder, LocalIcons.Favorite, Color(0xFFFF8FB1)) { r -> fly = r; go(LPage.Favourites) })
                         // VYBE is a pill beside Folders and Sort at the top, as in erhu.
                     }
                     ShortcutGrid(shortcuts)
@@ -393,6 +402,32 @@ internal fun LocalHome(
             val songs = genres.firstOrNull { it.first == page.name }?.second.orEmpty().sortedBy { it.title.lowercase() }
             SongListPage(page.name, "${songsLabel(songs.size)}", songs, library, favIds, playlists, level, ::setLevel, bottomPadding, ::back, ::play, page.name, art = songs.firstOrNull())
         }
+    }
+    val start = fly
+    val end = badge?.bounds
+    if (start != null && badge != null && end != null) {
+        val t = remember(start) { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(start) {
+            t.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 170f))
+            badge.arrived = true
+            fly = null
+        }
+        val k = t.value
+        val x = start.left + (end.left - start.left) * k - hostPos.x
+        val y = start.top + (end.top - start.top) * k - hostPos.y
+        val w = start.width + (end.width - start.width) * k
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        Box(
+            Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()) }
+                .size(with(d) { w.toDp() })
+                .clip(CircleShape)
+                .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(lerp(badge.tint, Color.White, 0.25f), badge.tint), center = Offset(w * 0.35f, w * 0.3f), radius = w * 0.75f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(badge.icon, contentDescription = null, tint = Color(0xFF10161A), modifier = Modifier.size(with(d) { (w * 0.5f).toDp() }))
+        }
+    }
+    }
     }
     }
     }
@@ -1069,8 +1104,18 @@ private fun AlbumTrackRow(
 }
 
 
+private fun headerBadgeFor(page: LPage): HeaderBadge? = when (page) {
+    LPage.Songs -> HeaderBadge("Songs", LocalIcons.Audiotrack, Color(0xFF6EE7C8))
+    LPage.Albums -> HeaderBadge("Albums", LocalIcons.Album, Color(0xFFFFB86B))
+    LPage.Artists -> HeaderBadge("Artists", LocalIcons.Artist, Color(0xFF8EC5FF))
+    LPage.Genres -> HeaderBadge("Genres", LocalIcons.Piano, Color(0xFFC9A2FF))
+    LPage.Playlists -> HeaderBadge("Playlists", LocalIcons.PlaylistPlay, Color(0xFF7FD6A5))
+    LPage.Favourites -> HeaderBadge("Favourites", LocalIcons.Favorite, Color(0xFFFF8FB1))
+    else -> null
+}
+
 /** One entry of Local home's shortcut row: [icon] at rest, [pressedIcon] while lit in [tint]. */
-private data class Shortcut(val label: String, val icon: ImageVector, val pressedIcon: ImageVector, val tint: Color, val onClick: () -> Unit)
+private data class Shortcut(val label: String, val icon: ImageVector, val pressedIcon: ImageVector, val tint: Color, val onClick: (androidx.compose.ui.geometry.Rect) -> Unit)
 
 /**
  * Local home's shortcuts as one row of round glass buttons, every section one tap away. At rest
@@ -1088,6 +1133,7 @@ private fun ShortcutGrid(items: List<Shortcut>) {
 private fun ShortcutButton(sc: Shortcut, modifier: Modifier) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     var lit by remember { mutableStateOf(false) }
+    var circle by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     LaunchedEffect(interaction) {
         var since = 0L
         interaction.interactions.collect { i ->
@@ -1113,12 +1159,12 @@ private fun ShortcutButton(sc: Shortcut, modifier: Modifier) {
     val darkInk = Color(0xFF10161A)
     Column(
         modifier
-            .clickable(interactionSource = interaction, indication = null, onClick = sc.onClick)
+            .clickable(interactionSource = interaction, indication = null) { sc.onClick(circle ?: androidx.compose.ui.geometry.Rect.Zero) }
             .padding(horizontal = 1.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(48.dp).graphicsLayer {
+            Modifier.size(48.dp).onGloballyPositioned { circle = it.boundsInWindow() }.graphicsLayer {
                 val k = 1f - 0.06f * p
                 scaleX = k; scaleY = k
             },

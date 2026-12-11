@@ -845,7 +845,7 @@ fun SettingScreen(
                         .collectAsStateWithLifecycle(io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN)
                     val appLookLabels =
                         listOf(
-                            io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN to "Gunjan · Material You, colour from your theme",
+                            io.github.anshuly315.gunjan.ui.theme.AppLook.GUNJAN to "Goonj · Material You, colour from your theme",
                             io.github.anshuly315.gunjan.ui.theme.AppLook.ERHU to "erhu · graphite, monochrome",
                             io.github.anshuly315.gunjan.ui.theme.AppLook.ZENITH to "Zenith · Apple Music black, one accent colour",
                         )

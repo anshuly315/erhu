@@ -38,7 +38,7 @@ class PodcastApi {
                 c.connectTimeout = 10000
                 c.readTimeout = 15000
                 c.instanceFollowRedirects = true
-                c.setRequestProperty("User-Agent", "Gunjan/1.0")
+                c.setRequestProperty("User-Agent", "Goonj/1.0")
                 if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
                 c.inputStream.bufferedReader().use { it.readText() }
             } finally {

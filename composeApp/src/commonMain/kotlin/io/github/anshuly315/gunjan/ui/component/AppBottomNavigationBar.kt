@@ -634,9 +634,9 @@ val LocalTabIconSize = androidx.compose.runtime.compositionLocalOf { 24.dp }
 internal fun tabAccent(screen: BottomNavScreen): Color {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return when (screen) {
-        BottomNavScreen.Local -> if (dark) Color(0xFFF2B84B) else Color(0xFFB7791F)
-        BottomNavScreen.Radio -> if (dark) Color(0xFFFF8A65) else Color(0xFFD9542B)
-        BottomNavScreen.Home -> if (dark) Color(0xFFFF6B8B) else Color(0xFFD6336C)
+        BottomNavScreen.Local -> if (dark) Color(0xFFFFC53D) else Color(0xFFC27A00)
+        BottomNavScreen.Radio -> if (dark) Color(0xFFFF7A4D) else Color(0xFFE0451A)
+        BottomNavScreen.Home -> if (dark) Color(0xFFFF4F7E) else Color(0xFFD81B5A)
         else -> MaterialTheme.colorScheme.primary
     }
 }
@@ -659,20 +659,43 @@ internal fun TabIconHighlight(
         label = "tabHighlight",
     )
     val iconColor = androidx.compose.ui.graphics.lerp(restColor, accent, (lit / 0.8f).coerceAtMost(1f))
+    // A held tab swells and springs back with a little overshoot; the selected one sits slightly raised.
+    val pop by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 1.2f else if (selected) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "tabPop",
+    )
     Box(contentAlignment = Alignment.Center) {
+        // Glow: a soft halo of the tab's colour behind the pill, strongest while held.
         Box(
             Modifier
-                .size(width = 44.dp, height = 30.dp)
+                .size(width = 64.dp, height = 44.dp)
+                .graphicsLayer { alpha = lit * (if (pressed) 0.85f else 0.45f) }
+                .background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(accent.copy(alpha = 0.55f), Color.Transparent),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .size(width = 46.dp, height = 31.dp)
                 .graphicsLayer {
-                    alpha = lit
-                    val grow = 0.7f + 0.3f * lit
+                    alpha = lit.coerceIn(0f, 1f)
+                    val grow = (0.7f + 0.3f * lit) * (if (pressed) 1.1f else 1f)
                     scaleX = grow
                     scaleY = grow
-                }.clip(RoundedCornerShape(15.dp))
-                .background(accent.copy(alpha = 0.22f)),
+                }.clip(RoundedCornerShape(16.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(accent.copy(alpha = 0.38f), accent.copy(alpha = 0.16f)),
+                    ),
+                ).border(0.8.dp, accent.copy(alpha = 0.40f), RoundedCornerShape(16.dp)),
         )
-        CompositionLocalProvider(LocalContentColor provides iconColor) {
-            screen.icon()
+        Box(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }) {
+            CompositionLocalProvider(LocalContentColor provides iconColor) {
+                screen.icon()
+            }
         }
     }
 }

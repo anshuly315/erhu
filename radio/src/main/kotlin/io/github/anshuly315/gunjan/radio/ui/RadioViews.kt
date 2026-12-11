@@ -67,7 +67,7 @@ internal fun shareStation(
     val link = s.homepage.ifBlank { s.streamUrl }
     val send =
         Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "Listening to ${s.name} on Gunjan\n$link")
+            .putExtra(Intent.EXTRA_TEXT, "Listening to ${s.name} on Goonj\n$link")
     context.startActivity(Intent.createChooser(send, "Share station").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 

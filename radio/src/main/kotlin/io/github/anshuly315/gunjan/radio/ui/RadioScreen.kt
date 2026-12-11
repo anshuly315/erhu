@@ -47,6 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -481,6 +486,14 @@ private fun SectionTitle(text: String) {
     Text(text, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, bottom = 12.dp))
 }
 
+/** The round Local shortcut shown in a page header in place of its title; [bounds] is where it sits in the window. */
+internal class HeaderBadge(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tint: Color) {
+    var bounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var arrived by mutableStateOf(true)
+}
+
+internal val LocalHeaderBadge = androidx.compose.runtime.compositionLocalOf<HeaderBadge?> { null }
+
 @Composable
 internal fun PageHeader(
     title: String,
@@ -490,7 +503,28 @@ internal fun PageHeader(
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) Text("←", color = Ink, fontSize = 24.sp, modifier = Modifier.clip(CircleShape).clickable(onClick = back).padding(12.dp))
         else Spacer(Modifier.width(8.dp))
-        Text(title.replaceFirstChar { it.uppercase() }, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        val badge = LocalHeaderBadge.current
+        if (badge != null) {
+            // Local's round shortcut lands here as the page's title: the circle in its own colour, no text.
+            Box(Modifier.weight(1f)) {
+                Box(
+                    Modifier.size(44.dp)
+                        .onGloballyPositioned { badge.bounds = it.boundsInWindow() }
+                        .graphicsLayer { alpha = if (badge.arrived) 1f else 0f }
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(androidx.compose.ui.graphics.lerp(badge.tint, Color.White, 0.25f), badge.tint),
+                            center = androidx.compose.ui.geometry.Offset(15f, 14f), radius = 70f * 1.5f,
+                        ))
+                        .semantics { contentDescription = title },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(badge.icon, contentDescription = null, tint = Color(0xFF10161A), modifier = Modifier.size(24.dp))
+                }
+            }
+        } else {
+            Text(title.replaceFirstChar { it.uppercase() }, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
         trailing()
     }
 }
