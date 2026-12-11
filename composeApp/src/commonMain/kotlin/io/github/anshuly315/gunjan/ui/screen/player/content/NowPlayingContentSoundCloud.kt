@@ -640,7 +640,13 @@ private fun NowPlayingSoundCloudLayout(
                     onClick = onOpenLyrics,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                if (timeline.isLive) {
+                if (state.isLiveStation()) {
+                    LiveRadioStrip(
+                        state = state,
+                        barColor = waveformColor,
+                        labelColor = colors.onSurface,
+                    )
+                } else if (timeline.isLive) {
                     SoundCloudLabel(
                         text = timeline.lengthLabel(),
                         textStyle = typo().labelMedium,

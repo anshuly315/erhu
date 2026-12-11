@@ -1974,6 +1974,14 @@ internal fun ColumnScope.SpotifyPlaybackControls(
     actions: NowPlayingContentActions,
     sliderModifier: Modifier = Modifier,
 ) = LeftToRight {
+    if (state.isLiveStation()) {
+        LiveRadioStrip(
+            state = state,
+            barColor = state.secondaryTextColor(),
+            labelColor = state.secondaryTextColor(),
+            modifier = Modifier.padding(top = 15.dp).padding(horizontal = 20.dp).then(sliderModifier),
+        )
+    } else {
     // Real Slider
     Box(
         Modifier
@@ -2167,6 +2175,7 @@ internal fun ColumnScope.SpotifyPlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Right,
         )
+    }
     }
 
     Spacer(

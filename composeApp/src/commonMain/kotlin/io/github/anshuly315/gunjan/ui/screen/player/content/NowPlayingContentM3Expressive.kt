@@ -838,6 +838,14 @@ internal fun ColumnScope.ExpressivePlaybackControls(
     showShuffleAndRepeat: Boolean = false,
 ) = LeftToRight {
     val colorScheme = MaterialTheme.colorScheme
+    if (state.isLiveStation()) {
+        LiveRadioStrip(
+            state = state,
+            barColor = colorScheme.primary,
+            labelColor = state.secondaryTextColor(),
+            modifier = Modifier.padding(top = 15.dp).padding(horizontal = 20.dp).then(sliderModifier),
+        )
+    } else {
     Box(
         Modifier
             .padding(
@@ -935,6 +943,7 @@ internal fun ColumnScope.ExpressivePlaybackControls(
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Right,
         )
+    }
     }
     Spacer(
         modifier =

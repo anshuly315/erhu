@@ -8,6 +8,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import io.github.anshuly315.gunjan.ui.screen.player.content.LiveRadioStrip
+import io.github.anshuly315.gunjan.ui.screen.player.content.isLiveStation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -1019,6 +1021,14 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
     showShuffleAndRepeat: Boolean = false,
     transportGap: Dp = 22.dp,
 ) = LeftToRight {
+    if (state.isLiveStation()) {
+        LiveRadioStrip(
+            state = state,
+            barColor = AppleMusicTrackActive,
+            labelColor = AppleMusicTextSecondary,
+            modifier = Modifier.height(40.dp),
+        )
+    } else {
     // Fixed 18dp shell: the track swells on touch, but inside a CONSTANT footprint —
     // otherwise the growing slider re-measures this whole column and the artwork above
     // it visibly jumps. It also gives the bar a real 18dp touch target instead of 8.4dp.
@@ -1032,6 +1042,7 @@ internal fun ColumnScope.AppleMusicPlaybackControls(
         )
     }
     AppleMusicTimesRow(state = state, typography = typography, modifier = Modifier.padding(top = 8.dp))
+    }
     Spacer(modifier = Modifier.height(transportGap))
     AppleMusicTransportRow(
         controllerState = state.controllerState,
